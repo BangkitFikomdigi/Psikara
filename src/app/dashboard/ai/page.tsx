@@ -13,7 +13,6 @@ type Message = { role: "user" | "model"; text: string };
 type ChatHistory = {
   id: string;
   title: string;
-  date: string;
   messages: Message[];
 };
 
@@ -23,39 +22,10 @@ const INITIAL_MESSAGE: Message = {
 };
 
 export default function AiChatPage() {
-  const [history, setHistory] = useState<ChatHistory[]>([
-    {
-      id: "1",
-      title: "Menghadapi Kecemasan",
-      date: "Hari ini",
-      messages: [
-        INITIAL_MESSAGE,
-        { role: "user", text: "Aku merasa cemas dengan ujian besok." },
-        { role: "model", text: "Tarik napas dalam-dalam. Wajar merasa tegang, cobalah teknik pernapasan 4-7-8 untuk meredakannya." },
-      ],
-    },
-    {
-      id: "2",
-      title: "Tips Mengatasi Burnout",
-      date: "Kemarin",
-      messages: [
-        INITIAL_MESSAGE,
-        { role: "user", text: "Bagaimana cara mengatasi lelah mental karena kerjaan?" },
-      ],
-    },
-    {
-      id: "3",
-      title: "Pola Tidur Sehat",
-      date: "3 hari lalu",
-      messages: [
-        INITIAL_MESSAGE,
-        { role: "user", text: "Aku susah tidur beberapa hari terakhir." },
-      ],
-    },
-  ]);
-
-  const [activeChatId, setActiveChatId] = useState<string>("1");
-  const [messages, setMessages] = useState<Message[]>(history[0].messages);
+  const [history, setHistory] = useState<ChatHistory[]>([]);
+  // null = percakapan baru yang belum tersimpan
+  const [activeChatId, setActiveChatId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<Message[]>([INITIAL_MESSAGE]);
   const [searchQuery, setSearchQuery] = useState("");
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -69,39 +39,46 @@ export default function AiChatPage() {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
+  useEffect(() => {
+    fetch("/api/ai/conversations")
+      .then((r) => {
+        if (!r.ok) throw new Error();
+        return r.json();
+      })
+      .then((d) =>
+        setHistory(
+          d.conversations.map((c: ChatHistory) => ({
+            ...c,
+            messages: [INITIAL_MESSAGE, ...c.messages],
+          }))
+        )
+      )
+      .catch(() => toast.error("Gagal memuat riwayat percakapan."));
+  }, []);
+
   const handleSelectChat = (chat: ChatHistory) => {
+    if (loading) return;
     setActiveChatId(chat.id);
     setMessages(chat.messages);
-    
-    // Opsional: Kalau lo versi mobile, pas chat diklik, panel otomatis nutup.
-    // Tapi karena ini buat dashboard desktop, kita biarin tetap buka.
   };
 
   const handleNewChat = () => {
-    const newId = Date.now().toString();
-    const newChat: ChatHistory = {
-      id: newId,
-      title: "Obrolan Baru",
-      date: "Baru saja",
-      messages: [INITIAL_MESSAGE],
-    };
-    setHistory([newChat, ...history]);
-    setActiveChatId(newId);
+    if (loading) return;
+    setActiveChatId(null);
     setMessages([INITIAL_MESSAGE]);
-    // Otomatis buka panel jika sedang tertutup saat bikin chat baru
-    if (!isSidebarOpen) setIsSidebarOpen(true);
   };
 
-  const handleDeleteChat = (e: React.MouseEvent, id: string) => {
+  const handleDeleteChat = async (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
-    const updated = history.filter((item) => item.id !== id);
-    setHistory(updated);
-    if (activeChatId === id && updated.length > 0) {
-      setActiveChatId(updated[0].id);
-      setMessages(updated[0].messages);
-    } else if (updated.length === 0) {
-      handleNewChat();
+    if (loading || !window.confirm("Hapus percakapan ini secara permanen?")) return;
+
+    const res = await fetch(`/api/ai/conversations/${id}`, { method: "DELETE" });
+    if (!res.ok) {
+      toast.error("Gagal menghapus percakapan.");
+      return;
     }
+    setHistory((prev) => prev.filter((item) => item.id !== id));
+    if (activeChatId === id) handleNewChat();
   };
 
   // 🚀 FITUR TELUSURI DI-UPGRADE DI SINI
@@ -124,40 +101,35 @@ export default function AiChatPage() {
     if (!input.trim() || loading) return;
 
     const userText = input.trim();
-    const next = [...messages, { role: "user" as const, text: userText }];
+    const previous = messages;
+    const next = [...previous, { role: "user" as const, text: userText }];
     setMessages(next);
     setInput("");
     setLoading(true);
-
-    setHistory((prev) =>
-      prev.map((chat) => {
-        if (chat.id === activeChatId) {
-          const updatedTitle =
-            chat.title === "Obrolan Baru" ? userText.slice(0, 24) + "..." : chat.title;
-          return { ...chat, title: updatedTitle, messages: next };
-        }
-        return chat;
-      })
-    );
 
     try {
       const res = await fetch("/api/ai/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ history: next }),
+        body: JSON.stringify({ conversationId: activeChatId, message: userText }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Gagal mendapat respons AI.");
 
-      const updatedMessages = [...next, { role: "model" as const, text: data.reply }];
-      setMessages(updatedMessages);
-
-      setHistory((prev) =>
-        prev.map((chat) =>
-          chat.id === activeChatId ? { ...chat, messages: updatedMessages } : chat
-        )
-      );
+      const updated = [...next, { role: "model" as const, text: data.reply }];
+      setMessages(updated);
+      setActiveChatId(data.conversationId);
+      setHistory((prev) => {
+        const old = prev.find((c) => c.id === data.conversationId);
+        return [
+          { id: data.conversationId, title: old?.title ?? userText.slice(0, 40), messages: updated },
+          ...prev.filter((c) => c.id !== data.conversationId),
+        ];
+      });
     } catch (err: any) {
+      // Kembalikan teks ke kotak input supaya bisa dikirim ulang.
+      setMessages(previous);
+      setInput(userText);
       toast.error(err.message);
     } finally {
       setLoading(false);
@@ -174,7 +146,7 @@ export default function AiChatPage() {
         <div className="border-b border-slate-100 p-5 bg-white z-10 flex items-center justify-between">
           <div>
             <h1 className="flex items-center gap-2 text-xl font-bold text-ink">
-              <Bot className="h-6 w-6 text-primary" /> Kawan MindMe
+              <Bot className="h-6 w-6 text-primary" /> Kawan Psikara
             </h1>
             <p className="text-sm text-ink-muted mt-1">
               Ditenagai Google Cloud AI · Bukan pengganti profesional medis.
@@ -226,7 +198,7 @@ export default function AiChatPage() {
           </AnimatePresence>
           {loading && (
             <div className="flex items-center gap-2 text-sm text-ink-muted">
-              <Bot className="h-4 w-4 animate-pulse text-primary" /> Kawan MindMe sedang mengetik...
+              <Bot className="h-4 w-4 animate-pulse text-primary" /> Kawan Psikara sedang mengetik...
             </div>
           )}
           <div ref={bottomRef} />

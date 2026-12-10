@@ -99,7 +99,20 @@ export const moodJournals = pgTable("mood_journals", {
     .$onUpdate(() => new Date()),
 });
 
+export const aiConversations = pgTable("ai_conversations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
 export const aiMessages = pgTable("ai_messages", {
+  conversationId: uuid("conversation_id").references(() => aiConversations.id, {
+    onDelete: "cascade",
+  }),
   id: uuid("id").primaryKey().defaultRandom(),
   userId: text("user_id")
     .notNull()
