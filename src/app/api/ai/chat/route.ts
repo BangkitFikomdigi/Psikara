@@ -22,13 +22,19 @@ export async function POST(req: NextRequest) {
     userId = session.user.id;
   }
 
-  // Rate limit pakai Upstash Redis — 15 pesan/menit per pengguna
-  const { success, remaining } = await aiRateLimiter.limit(userId);
-  if (!success) {
-    return NextResponse.json(
-      { error: "Terlalu banyak pesan. Coba lagi sebentar lagi ya 🙏" },
-      { status: 429 }
-    );
+  // Rate limit — 15 pesan/menit. Kalau Redis mati, chat tetap jalan.
+  let remaining: number | null = null;
+  try {
+    const limit = await aiRateLimiter.limit(userId);
+    if (!limit.success) {
+      return NextResponse.json(
+        { error: "Terlalu banyak pesan. Coba lagi sebentar lagi ya 🙏" },
+        { status: 429 }
+      );
+    }
+    remaining = limit.remaining;
+  } catch (error) {
+    console.error("Rate limit tidak bisa dicek:", error);
   }
 
   const { history } = await req.json();

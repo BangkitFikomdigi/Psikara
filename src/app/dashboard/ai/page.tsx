@@ -19,7 +19,7 @@ type ChatHistory = {
 
 const INITIAL_MESSAGE: Message = {
   role: "model",
-  text: "Hai, aku Kawan MindMe. Aku di sini untuk mendengarkan. Ada yang ingin kamu ceritakan hari ini?",
+  text: "Hai, aku Kawan Psikara. Aku di sini untuk mendengarkan. Ada yang ingin kamu ceritakan hari ini?",
 };
 
 export default function AiChatPage() {
