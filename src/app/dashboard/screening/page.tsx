@@ -132,6 +132,8 @@ export default function ScreeningPage() {
   if (activeTest && result) {
     const test = tests[activeTest];
     const isHigh = result.severity.label === "Berat" || result.severity.label === "Cukup Berat";
+    // Pertanyaan ke-9 PHQ-9 (index 8): jawaban > 0 selalu memunculkan bantuan.
+    const showHelp = isHigh || (activeTest === "phq9" && answers[8] > 0);
     return (
       <div className="mx-auto max-w-xl space-y-6 text-center">
         <div className="text-5xl">{test.emoji}</div>
@@ -152,7 +154,7 @@ export default function ScreeningPage() {
           </p>
         </Card>
 
-        {isHigh && (
+        {showHelp && (
           <Card className="border border-red-200 bg-red-50 text-left">
             <div className="flex items-start gap-3">
               <Phone className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />

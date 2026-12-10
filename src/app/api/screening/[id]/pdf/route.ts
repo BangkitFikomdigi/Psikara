@@ -1,3 +1,4 @@
+import { SKIP_AUTH } from "@/lib/skip-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
@@ -6,7 +7,6 @@ import { screeningResults, user } from "@/lib/db/schema";
 import { eq, and } from "drizzle-orm";
 import PDFDocument from "pdfkit";
 
-const SKIP_AUTH = process.env.NEXT_PUBLIC_SKIP_AUTH === "true";
 const DUMMY_USER_ID = "test-user-1";
 
 async function getUserId(): Promise<string> {
@@ -105,25 +105,22 @@ export async function GET(
       .text("Interpretasi:");
     doc.font("Helvetica");
 
-    if (screening.testId === "phq9") {
-      doc.text(
-        "PHQ-9 mengukur tingkat depresi dengan skor 0-27. " +
-          (screening.severity === "Ringan"
-            ? "Skor Anda menunjukkan gejala depresi ringan."
-            : screening.severity === "Sedang"
-              ? "Skor Anda menunjukkan gejala depresi sedang. Pertimbangkan konsultasi dengan profesional."
-              : "Skor Anda menunjukkan gejala depresi yang signifikan. Segera konsultasikan dengan profesional kesehatan mental.")
-      );
-    } else {
-      doc.text(
-        "GAD-7 mengukur tingkat kecemasan dengan skor 0-21. " +
-          (screening.severity === "Ringan"
-            ? "Skor Anda menunjukkan gejala kecemasan ringan."
-            : screening.severity === "Sedang"
-              ? "Skor Anda menunjukkan gejala kecemasan sedang. Pertimbangkan konsultasi dengan profesional."
-              : "Skor Anda menunjukkan gejala kecemasan yang signifikan. Segera konsultasikan dengan profesional kesehatan mental.")
-      );
-    }
+    const isPhq9 = screening.testId === "phq9";
+    const gejala = isPhq9 ? "depresi" : "kecemasan";
+    const interpretasi: Record<string, string> = {
+      Minimal: `Skor Anda menunjukkan gejala ${gejala} minimal.`,
+      Ringan: `Skor Anda menunjukkan gejala ${gejala} ringan.`,
+      Sedang: `Skor Anda menunjukkan gejala ${gejala} sedang. Pertimbangkan konsultasi dengan profesional.`,
+      "Cukup Berat": `Skor Anda menunjukkan gejala ${gejala} cukup berat. Segera konsultasikan dengan profesional kesehatan mental.`,
+      Berat: `Skor Anda menunjukkan gejala ${gejala} berat. Segera konsultasikan dengan profesional kesehatan mental.`,
+    };
+
+    doc.text(
+      (isPhq9
+        ? "PHQ-9 mengukur tingkat depresi dengan skor 0-27. "
+        : "GAD-7 mengukur tingkat kecemasan dengan skor 0-21. ") +
+        (interpretasi[screening.severity] ?? "")
+    );
 
     doc.moveDown(1);
 

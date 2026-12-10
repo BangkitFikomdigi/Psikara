@@ -1,3 +1,4 @@
+import { SKIP_AUTH } from "@/lib/skip-auth";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
@@ -6,7 +7,6 @@ import { adminUsers } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { AdminSidebar } from "@/components/dashboard/admin-sidebar";
 
-const SKIP_AUTH = process.env.NEXT_PUBLIC_SKIP_AUTH === "true";
 
 export default async function AdminLayout({
   children,

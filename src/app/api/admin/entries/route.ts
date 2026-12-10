@@ -1,10 +1,16 @@
+import { requireAdmin } from "@/lib/require-admin";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { moodEntries } from "@/lib/db/schema";
 import { desc } from "drizzle-orm";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   try {
+    const denied = await requireAdmin();
+    if (denied) return denied;
+
     const entries = await db
       .select({
         id: moodEntries.id,

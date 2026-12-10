@@ -1,3 +1,4 @@
+import { SKIP_AUTH } from "@/lib/skip-auth";
 import { NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { eq } from "drizzle-orm";
@@ -5,7 +6,6 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { user, moodEntries, screeningResults, aiMessages } from "@/lib/db/schema";
 
-const SKIP_AUTH = process.env.NEXT_PUBLIC_SKIP_AUTH === "true";
 const DUMMY_USER_ID = "test-user-1";
 
 async function ensureDummyUser() {

@@ -1,3 +1,4 @@
+import { SKIP_AUTH } from "@/lib/skip-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
@@ -6,7 +7,6 @@ import { aiMessages } from "@/lib/db/schema";
 import { aiRateLimiter } from "@/lib/upstash/ratelimit";
 import { generateAiReply } from "@/lib/ai/gemini";
 
-const SKIP_AUTH = process.env.NEXT_PUBLIC_SKIP_AUTH === "true";
 const DUMMY_USER_ID = "test-user-1";
 
 export async function POST(req: NextRequest) {

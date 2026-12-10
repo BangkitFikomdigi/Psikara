@@ -1,8 +1,8 @@
+import { SKIP_AUTH } from "@/lib/skip-auth";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSessionCookie } from "better-auth/cookies";
 
 // Bypass auth untuk development lokal (teman testing tanpa auth)
-const SKIP_AUTH = process.env.NEXT_PUBLIC_SKIP_AUTH === "true";
 
 export function middleware(request: NextRequest) {
   // Skip semua middleware auth jika NEXT_PUBLIC_SKIP_AUTH = true

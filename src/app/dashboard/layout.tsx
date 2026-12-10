@@ -1,9 +1,9 @@
+import { SKIP_AUTH } from "@/lib/skip-auth";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { Sidebar } from "@/components/dashboard/sidebar";
 
-const SKIP_AUTH = process.env.NEXT_PUBLIC_SKIP_AUTH === "true";
 const DUMMY_USER = { email: "test@example.com", name: "Tester" };
 
 export default async function DashboardLayout({
