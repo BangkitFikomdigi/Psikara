@@ -9,6 +9,7 @@ import { generateAiReply } from "@/lib/ai/gemini";
 import { SKIP_AUTH } from "@/lib/skip-auth";
 
 const DUMMY_USER_ID = "test-user-1";
+export const maxDuration = 30;
 
 export async function POST(req: NextRequest) {
   let userId: string;
