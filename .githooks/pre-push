@@ -1,0 +1,3 @@
+#!/bin/sh
+echo "Menjalankan build sebelum push..."
+npm run build || { echo "Build gagal, push dibatalkan. Perbaiki dulu errornya."; exit 1; }
