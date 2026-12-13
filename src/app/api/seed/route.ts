@@ -39,6 +39,11 @@ const diaryNotes = [
 ];
 
 export async function POST() {
+  // Endpoint khusus pengembangan: dimatikan di production (Vercel).
+  if (process.env.NODE_ENV === "production") {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+
   let userId: string | null = null;
 
   if (SKIP_AUTH) {
@@ -110,6 +115,11 @@ export async function POST() {
 
 // Hapus semua data demo/pribadi milik user yang sedang login (reset akun).
 export async function DELETE() {
+  // Endpoint khusus pengembangan: dimatikan di production (Vercel).
+  if (process.env.NODE_ENV === "production") {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+
   let userId: string | null = null;
 
   if (SKIP_AUTH) {

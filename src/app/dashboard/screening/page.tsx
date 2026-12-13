@@ -44,7 +44,7 @@ export default function ScreeningPage() {
     const res = await fetch("/api/screening", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ test_id: activeTest, total_score: total, severity: severity.label }),
+      body: JSON.stringify({ test_id: activeTest, answers }),
     });
     setSaving(false);
     if (res.ok) {
