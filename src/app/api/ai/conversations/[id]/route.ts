@@ -8,12 +8,13 @@ import { aiConversations } from "@/lib/db/schema";
 
 async function getUserId() {
   if (SKIP_AUTH) return "test-user-1";
-  const session = await auth.api.getSession({ headers: headers() });
+  const session = await auth.api.getSession({ headers: await headers() });
   return session?.user.id ?? null;
 }
 
 // Pesan di dalamnya ikut terhapus (onDelete: cascade).
-export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
+export async function DELETE(_req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const userId = await getUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 

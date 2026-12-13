@@ -9,7 +9,6 @@ import { generateAiReply } from "@/lib/ai/gemini";
 import { SKIP_AUTH } from "@/lib/skip-auth";
 
 const DUMMY_USER_ID = "test-user-1";
-export const maxDuration = 30;
 
 export async function POST(req: NextRequest) {
   let userId: string;
@@ -21,7 +20,7 @@ export async function POST(req: NextRequest) {
       .values({ id: userId, name: "Tester", email: "test@example.com", emailVerified: true })
       .onConflictDoNothing({ target: user.id });
   } else {
-    const session = await auth.api.getSession({ headers: headers() });
+    const session = await auth.api.getSession({ headers: await headers() });
     if (!session) {
       return NextResponse.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
     }

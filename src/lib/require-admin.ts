@@ -10,7 +10,7 @@ import { SKIP_AUTH } from "@/lib/skip-auth";
 export async function requireAdmin() {
   if (SKIP_AUTH) return null;
 
-  const session = await auth.api.getSession({ headers: headers() });
+  const session = await auth.api.getSession({ headers: await headers() });
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }

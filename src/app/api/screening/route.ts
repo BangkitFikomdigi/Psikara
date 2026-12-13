@@ -15,7 +15,7 @@ export async function GET() {
   if (SKIP_AUTH) {
     userId = DUMMY_USER_ID;
   } else {
-    const session = await auth.api.getSession({ headers: headers() });
+    const session = await auth.api.getSession({ headers: await headers() });
     if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     userId = session.user.id;
   }
@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
   if (SKIP_AUTH) {
     userId = DUMMY_USER_ID;
   } else {
-    const session = await auth.api.getSession({ headers: headers() });
+    const session = await auth.api.getSession({ headers: await headers() });
     if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     userId = session.user.id;
   }

@@ -11,15 +11,13 @@ const DUMMY_USER_ID = "test-user-1";
 
 async function getUserId(): Promise<string> {
   if (SKIP_AUTH) return DUMMY_USER_ID;
-  const session = await auth.api.getSession({ headers: headers() });
+  const session = await auth.api.getSession({ headers: await headers() });
   if (!session) throw new Error("Unauthorized");
   return session.user.id;
 }
 
-export async function GET(
-  req: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export async function GET(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const userId = await getUserId();
 

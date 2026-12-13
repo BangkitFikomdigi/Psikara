@@ -4,7 +4,7 @@ import { Card } from "@/components/ui/card";
 import { Settings } from "lucide-react";
 
 export default async function SettingsPage() {
-  const session = await auth.api.getSession({ headers: headers() });
+  const session = await auth.api.getSession({ headers: await headers() });
   const user = session?.user;
 
   return (

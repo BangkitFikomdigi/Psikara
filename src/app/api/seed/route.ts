@@ -49,7 +49,7 @@ export async function POST() {
   if (SKIP_AUTH) {
     userId = DUMMY_USER_ID;
   } else {
-    const session = await auth.api.getSession({ headers: headers() });
+    const session = await auth.api.getSession({ headers: await headers() });
     if (!session) {
       return NextResponse.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
     }
@@ -125,7 +125,7 @@ export async function DELETE() {
   if (SKIP_AUTH) {
     userId = DUMMY_USER_ID;
   } else {
-    const session = await auth.api.getSession({ headers: headers() });
+    const session = await auth.api.getSession({ headers: await headers() });
     if (!session) {
       return NextResponse.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
     }

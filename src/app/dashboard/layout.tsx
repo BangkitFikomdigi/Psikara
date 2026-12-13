@@ -15,7 +15,7 @@ export default async function DashboardLayout({
   let userName = DUMMY_USER.name;
 
   if (!SKIP_AUTH) {
-    const session = await auth.api.getSession({ headers: headers() });
+    const session = await auth.api.getSession({ headers: await headers() });
     if (!session) redirect("/login");
     userEmail = session.user.email ?? "";
     userName = session.user.name ?? "";

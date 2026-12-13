@@ -18,7 +18,7 @@ const updateArticleSchema = z.object({
 
 async function getUserId(): Promise<string> {
   if (SKIP_AUTH) return DUMMY_USER_ID;
-  const session = await auth.api.getSession({ headers: headers() });
+  const session = await auth.api.getSession({ headers: await headers() });
   if (!session) throw new Error("Unauthorized");
   return session.user.id;
 }
@@ -33,10 +33,8 @@ async function checkAdmin(userId: string): Promise<boolean> {
   return admin.length > 0;
 }
 
-export async function GET(
-  req: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export async function GET(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const article = await db
       .select()
@@ -58,10 +56,8 @@ export async function GET(
   }
 }
 
-export async function PUT(
-  req: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export async function PUT(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const userId = await getUserId();
     const isAdmin = await checkAdmin(userId);
@@ -102,10 +98,8 @@ export async function PUT(
   }
 }
 
-export async function DELETE(
-  req: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export async function DELETE(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const userId = await getUserId();
     const isAdmin = await checkAdmin(userId);

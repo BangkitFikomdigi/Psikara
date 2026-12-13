@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 async function getUserId() {
   if (SKIP_AUTH) return "test-user-1";
-  const session = await auth.api.getSession({ headers: headers() });
+  const session = await auth.api.getSession({ headers: await headers() });
   return session?.user.id ?? null;
 }
 

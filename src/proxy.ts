@@ -4,7 +4,7 @@ import { getSessionCookie } from "better-auth/cookies";
 
 // Bypass auth untuk development lokal (teman testing tanpa auth)
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   // Skip semua middleware auth jika NEXT_PUBLIC_SKIP_AUTH = true
   if (SKIP_AUTH) {
     // Redirect login/register ke dashboard jika auth di-skip
