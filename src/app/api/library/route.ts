@@ -5,7 +5,8 @@ import { articles } from "@/lib/library-data";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const cacheKey = "library:articles";
+  // Ubah angka versi (v2, v3, ...) setiap data artikel berubah, supaya cache lama tidak terpakai.
+  const cacheKey = "library:articles:v2";
 
   try {
     const cached = await getCached<typeof articles>(cacheKey);

@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Library, Share2, ChevronDown, Tag, Search, BookOpen } from "lucide-react";
-import type { Article } from "@/lib/library-data";
+import { Library, ChevronDown, Tag, Search, BookOpen, ExternalLink } from "lucide-react";
+import { articleLink, type Article } from "@/lib/library-data";
 
 export default function LibraryPage() {
   const [articles, setArticles] = useState<Article[]>([]);
@@ -24,6 +24,7 @@ export default function LibraryPage() {
     const matchesCategory = category === "Semua" ? true : a.category === category;
     const matchesSearch =
       a.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      a.author.toLowerCase().includes(searchQuery.toLowerCase()) ||
       a.excerpt.toLowerCase().includes(searchQuery.toLowerCase());
     return matchesCategory && matchesSearch;
   });
@@ -37,7 +38,7 @@ export default function LibraryPage() {
           <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
             <Library className="h-6 w-6 text-purple-600" /> Perpustakaan Psikologi
           </h1>
-          <p className="mt-1 text-sm text-slate-500">Artikel terverifikasi seputar kesehatan mental.</p>
+          <p className="mt-1 text-sm text-slate-500">Panduan dan sumber bacaan seputar kesehatan mental. Sebagian besar berbahasa Inggris, dan tautannya membuka situs sumber di tab baru.</p>
         </div>
 
         {/* INPUT SEARCH */}
@@ -123,6 +124,7 @@ export default function LibraryPage() {
                       <h3 className="line-clamp-2 text-base font-bold leading-snug text-slate-900 transition-colors group-hover:text-purple-700 sm:text-lg">
                         {a.title}
                       </h3>
+                      <p className="mt-1 text-xs font-medium text-purple-600">{a.author}</p>
                       <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-500 sm:line-clamp-3 sm:text-sm">
                         {a.excerpt}
                       </p>
@@ -135,15 +137,20 @@ export default function LibraryPage() {
                           <Tag className="h-3 w-3 text-purple-600" />
                           {a.category}
                         </span>
+                        <span className="ml-2 rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-500">
+                          {a.language}
+                        </span>
                       </div>
 
                       <div className="flex items-center gap-2">
-                        <button className="rounded-full bg-purple-100 px-4 py-1.5 text-xs font-bold text-purple-700 transition-colors hover:bg-purple-200">
-                          Baca Artikel
-                        </button>
-                        <button className="p-1.5 text-slate-400 transition-colors hover:text-purple-600 sm:hidden" title="Bagikan">
-                          <Share2 className="h-4 w-4" />
-                        </button>
+                        <a
+                          href={articleLink(a)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-full bg-purple-100 px-4 py-1.5 text-xs font-bold text-purple-700 transition-colors hover:bg-purple-200"
+                        >
+                          Cari sumber asli <ExternalLink className="h-3 w-3" />
+                        </a>
                       </div>
                     </div>
 
