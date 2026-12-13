@@ -33,8 +33,8 @@ const config: Config = {
         soft: "0 4px 20px rgba(37, 99, 235, 0.12)",
         softLg: "0 12px 48px rgba(37, 99, 235, 0.18)",
       },
-      fontFamily: {
-        sans: ["var(--font-sans)", "Segoe UI", "system-ui", "-apple-system", "sans-serif"],
+            fontFamily: {
+        sans: ["Plus Jakarta Sans Variable", "Segoe UI", "system-ui", "-apple-system", "sans-serif"],
       },
       keyframes: {
         fadeUp: {

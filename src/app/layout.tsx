@@ -1,19 +1,14 @@
 // src/app/layout.tsx
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import "@fontsource-variable/plus-jakarta-sans";
+// @ts-expect-error Next.js handles global CSS imports at runtime.
 import "./globals.css";
 import { Toaster } from "sonner";
-
-const plusJakartaSans = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-sans",
-  display: "swap",
-});
+import { APP_NAME, APP_TAGLINE } from "@/lib/brand";
 
 export const metadata: Metadata = {
-  title: "MindMe - Kesehatan Mental",
-  description: "Temani harimu dengan AI, catat mood, baca artikel psikologi, dan lakukan tes screening - semua dalam satu platform.",
+  title: `${APP_NAME} - Kesehatan Mental`,
+  description: APP_TAGLINE,
   icons: {
     icon: "/logo.png",
   },
@@ -26,7 +21,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="id">
-      <body className={`${plusJakartaSans.variable} font-sans`}>
+      <body className="font-sans">
         {children}
         <Toaster position="top-center" richColors />
       </body>
