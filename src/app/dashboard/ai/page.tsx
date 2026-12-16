@@ -3,7 +3,7 @@
 import { useRef, useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { toast } from "sonner";
-import { Bot, Send, User, Plus, Search, MessageSquare, Trash2, ChevronRight, Menu } from "lucide-react";
+import { Bot, Send, User, Plus, Search, MessageSquare, Trash2, History } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
@@ -30,9 +30,30 @@ export default function AiChatPage() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   
-  // State untuk Minimize / Maximize Panel Kanan
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
-  
+  // Panel riwayat otomatis sembunyi: muncul saat kursor ke tepi kanan / tombol Riwayat diklik,
+  // hilang lagi saat kursor keluar, pilih obrolan, atau tekan Esc.
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchFocused = useRef(false);
+
+  const showPanel = () => {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    setIsSidebarOpen(true);
+  };
+  const hidePanelSoon = () => {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    closeTimer.current = setTimeout(() => {
+      // Jangan menutup saat user sedang mengetik di kolom telusuri
+      if (!searchFocused.current) setIsSidebarOpen(false);
+    }, 300);
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setIsSidebarOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -60,12 +81,14 @@ export default function AiChatPage() {
     if (loading) return;
     setActiveChatId(chat.id);
     setMessages(chat.messages);
+    setIsSidebarOpen(false);
   };
 
   const handleNewChat = () => {
     if (loading) return;
     setActiveChatId(null);
     setMessages([INITIAL_MESSAGE]);
+    setIsSidebarOpen(false);
   };
 
   const handleDeleteChat = async (e: React.MouseEvent, id: string) => {
@@ -137,7 +160,7 @@ export default function AiChatPage() {
   }
 
   return (
-    <div className="flex h-[calc(100vh-2rem)] w-full p-4 overflow-hidden">
+    <div className="relative flex h-[calc(100vh-5rem)] w-full overflow-hidden p-4 md:h-[calc(100vh-6rem)]">
       
       {/* ==================== PANEL KIRI (Area Chat Utama) ==================== */}
       <Card className="flex flex-1 flex-col overflow-hidden p-0 rounded-lg border-slate-200 shadow-sm bg-white transition-all duration-300">
@@ -153,17 +176,15 @@ export default function AiChatPage() {
             </p>
           </div>
 
-          {/* Tombol Toggle Minimize/Maximize */}
+          {/* Tombol buka riwayat (akses utama di layar sentuh) */}
           <button
-            onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-primary"
-            title={isSidebarOpen ? "Sembunyikan Riwayat" : "Tampilkan Riwayat"}
+            onClick={() => (isSidebarOpen ? setIsSidebarOpen(false) : showPanel())}
+            onMouseEnter={showPanel}
+            className="flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-primary"
+            title="Riwayat percakapan"
           >
-            {isSidebarOpen ? (
-              <ChevronRight className="h-5 w-5" />
-            ) : (
-              <Menu className="h-5 w-5" />
-            )}
+            <History className="h-5 w-5" />
+            <span className="hidden sm:inline">Riwayat</span>
           </button>
         </div>
 
@@ -231,13 +252,31 @@ export default function AiChatPage() {
         </form>
       </Card>
 
-      {/* ==================== PANEL KANAN (Bisa Di-Minimize) ==================== */}
+      {/* Area pemicu di tepi kanan (desktop): kursor masuk -> riwayat muncul */}
       <div
-        className={`transition-all duration-300 ease-in-out shrink-0 ${
-          isSidebarOpen ? "w-72 ml-6 opacity-100" : "w-0 ml-0 opacity-0 overflow-hidden"
+        className="absolute right-0 top-0 z-20 hidden h-full w-3 md:block"
+        onMouseEnter={showPanel}
+        aria-hidden
+      />
+
+      {/* Latar gelap tipis, klik untuk menutup */}
+      <div
+        onClick={() => setIsSidebarOpen(false)}
+        className={`absolute inset-0 z-30 bg-slate-900/15 transition-opacity duration-300 ${
+          isSidebarOpen ? "opacity-100" : "pointer-events-none opacity-0"
+        }`}
+        aria-hidden
+      />
+
+      {/* ==================== PANEL RIWAYAT (otomatis sembunyi) ==================== */}
+      <div
+        onMouseEnter={showPanel}
+        onMouseLeave={hidePanelSoon}
+        className={`absolute bottom-4 right-4 top-4 z-40 w-[19rem] max-w-[calc(100%-2rem)] rounded-xl border border-slate-200 bg-primary-bg p-3 shadow-2xl transition-transform duration-300 ease-out ${
+          isSidebarOpen ? "translate-x-0" : "translate-x-[calc(100%+2rem)]"
         }`}
       >
-        <div className="flex w-72 flex-col h-full gap-4">
+        <div className="flex h-full w-full flex-col gap-3">
           
           <Button
             onClick={handleNewChat}
@@ -255,6 +294,8 @@ export default function AiChatPage() {
               placeholder="Telusuri percakapan"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              onFocus={() => (searchFocused.current = true)}
+              onBlur={() => (searchFocused.current = false)}
               className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-ink outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary shadow-sm"
             />
           </div>

@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useEffect, useState, type CSSProperties } from "react";
 import { Card } from "@/components/ui/card";
-import { BookHeart } from "lucide-react";
+import { BookHeart, ClipboardCheck } from "lucide-react";
+import { tests, type TestId } from "@/lib/screening-data";
 import { InteractiveAquarium } from "./interactive-aquarium";
+import { MoodInsights } from "./mood-insights";
 
 type Entry = {
   id: string;
@@ -15,13 +17,36 @@ type Entry = {
   created_at: string;
 };
 
+type ScreeningResult = {
+  id: string;
+  test_id: TestId;
+  total_score: number;
+  severity: string;
+  created_at: string;
+};
+
 export default function DashboardHome() {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [results, setResults] = useState<ScreeningResult[]>([]);
+  const [loadingResults, setLoadingResults] = useState(true);
 
   useEffect(() => {
     fetchEntries();
+    fetchResults();
   }, []);
+
+  async function fetchResults() {
+    try {
+      const res = await fetch("/api/screening");
+      const data = await res.json();
+      setResults(data.results || []);
+    } catch (error) {
+      console.error("Gagal fetch hasil tes:", error);
+    } finally {
+      setLoadingResults(false);
+    }
+  }
 
   async function fetchEntries() {
     try {
@@ -66,16 +91,6 @@ export default function DashboardHome() {
     .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
     .map((e) => categoryOf(e.mood_score ?? 5).color);
 
-  // Rekap mood hari ini
-  const todayStr = new Date().toDateString();
-  const todaysEntries = (entries ?? []).filter((e) => new Date(e.created_at).toDateString() === todayStr);
-  const todaysRecap = moodCategories
-    .map((c) => ({
-      ...c,
-      count: todaysEntries.filter((e) => categoryOf(e.mood_score ?? 5).label === c.label).length,
-    }))
-    .filter((c) => c.count > 0);
-
   const now = new Date();
   const year = now.getFullYear();
   const month = now.getMonth();
@@ -105,6 +120,9 @@ export default function DashboardHome() {
       (moodColorsByDay[day] ??= []).push(color);
     });
 
+  const daysLogged = Object.keys(moodColorsByDay).length;
+  const entriesThisMonth = Object.values(moodColorsByDay).reduce((n, c) => n + c.length, 0);
+
   // Bangun style tumpukan warna untuk satu sel kalender.
   function buildDayStackStyle(colors?: string[]): CSSProperties | undefined {
     if (!colors || colors.length === 0) return undefined;
@@ -133,122 +151,203 @@ export default function DashboardHome() {
                   moodColors={moodColors}
                 />
               </Link>
+
+              <Link href="/dashboard/diary">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-primary to-secondary px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-200 transition-transform duration-200 ease-out hover:scale-105 active:scale-95">
+                  + Isi Mood
+                </span>
+              </Link>
             </div>
 
-            {/* SISI KANAN: Rekap Mood Hari Ini + CTA ke halaman isi mood */}
-            <div className="flex w-full flex-col gap-3 rounded-[2rem] border border-gray-100 bg-white p-5 shadow-sm xl:w-2/3 xl:p-7">
-
-              <h3 className="flex items-center justify-center gap-2 text-center text-base font-semibold text-gray-700 sm:text-lg">
-                📅 Rekap Mood Hari Ini
-              </h3>
-
-              {todaysRecap.length === 0 ? (
-                <p className="py-2 text-center text-sm text-gray-400">
-                  Belum ada mood yang dicatat hari ini.
-                </p>
-              ) : (
-                <div className="mx-auto flex w-fit flex-wrap items-center justify-center gap-2">
-                  {todaysRecap.map((c) => (
-                    <div
-                      key={c.label}
-                      className={`flex items-center gap-1.5 rounded-full border ${c.ring} bg-white px-3 py-1.5 text-xs font-medium text-gray-600 shadow-sm`}
-                    >
-                      {c.emoji} {c.label} <span className={`font-bold ${c.text}`}>{c.count}x</span>
-                    </div>
-                  ))}
-                </div>
-              )}
+            {/* SISI KANAN: Statistik & analisis singkat */}
+            <div className="w-full xl:w-2/3">
+              <MoodInsights entries={entries} categories={moodCategories} loading={loading} />
             </div>
 
           </div>
         </Card>
 
         {/* KALENDER */}
-        <Card className="border-none p-5 shadow-sm">
-          <div className="mb-3 text-center text-sm font-semibold capitalize text-ink">{monthName}</div>
-          <div className="grid grid-cols-7 gap-y-2 text-center text-[11px] font-medium text-ink-muted">
+        <Card className="flex flex-col border-none p-5 shadow-sm sm:p-6">
+          <div className="mb-1 flex items-center justify-between">
+            <div className="text-base font-bold capitalize text-ink">{monthName}</div>
+            <div className="rounded-full bg-primary-bg px-2.5 py-1 text-[11px] font-semibold text-primary">
+              {daysLogged} hari tercatat
+            </div>
+          </div>
+          <p className="mb-4 text-xs text-ink-muted">
+            {entriesThisMonth > 0
+              ? `${entriesThisMonth} catatan mood bulan ini`
+              : "Belum ada catatan bulan ini"}
+          </p>
+
+          {/* Grid tanggal: baris ikut meregang supaya kartu terisi penuh */}
+          <div className="grid flex-1 grid-cols-7 auto-rows-fr gap-y-1 text-center">
             {weekDays.map((d) => (
-              <div key={d}>{d}</div>
+              <div key={d} className="pb-1 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+                {d}
+              </div>
             ))}
             {calendarCells.map((day, idx) => {
               const dayColors = day ? moodColorsByDay[day] : undefined;
               const hasMood = !!dayColors?.length;
               return (
-                <div
-                  key={idx}
-                  className={`mx-auto flex h-7 w-7 items-center justify-center rounded-full text-xs transition-all ${
-                    hasMood
-                      ? "font-bold text-white"
-                      : day === todayDate
-                      ? "bg-primary font-bold text-white"
-                      : day
-                      ? "text-ink-muted hover:bg-primary-bg"
-                      : ""
-                  } ${day === todayDate ? "ring-2 ring-primary ring-offset-1" : ""}`}
-                  style={{
-                    ...buildDayStackStyle(dayColors),
-                    ...(hasMood ? { textShadow: "0 1px 2px rgba(0,0,0,0.35)" } : {}),
-                  }}
-                  title={hasMood ? `${dayColors!.length} mood tercatat` : undefined}
-                >
-                  {day ?? ""}
+                <div key={idx} className="flex items-center justify-center">
+                  {day && (
+                    <div
+                      className={`flex h-9 w-9 items-center justify-center rounded-full text-sm transition-all ${
+                        hasMood
+                          ? "font-bold text-white shadow-sm"
+                          : day === todayDate
+                          ? "bg-primary font-bold text-white"
+                          : "text-ink-muted hover:bg-primary-bg"
+                      } ${day === todayDate ? "ring-2 ring-primary ring-offset-2" : ""}`}
+                      style={{
+                        ...buildDayStackStyle(dayColors),
+                        ...(hasMood ? { textShadow: "0 1px 2px rgba(0,0,0,0.35)" } : {}),
+                      }}
+                      title={hasMood ? `${dayColors!.length} mood tercatat` : undefined}
+                    >
+                      {day}
+                    </div>
+                  )}
                 </div>
               );
             })}
           </div>
+
+          {/* Keterangan warna mood */}
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 border-t border-gray-100 pt-4">
+            {moodCategories.map((c) => (
+              <span key={c.label} className="inline-flex items-center gap-1.5 text-[11px] text-ink-muted">
+                <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: c.color }} />
+                {c.label}
+              </span>
+            ))}
+          </div>
         </Card>
       </div>
 
-      {/* ================= BARIS 2: RIWAYAT JURNAL ================= */}
-      <div>
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-lg font-bold text-ink sm:text-xl">Riwayat Jurnal</h3>
-          <Link href="/dashboard/diary" className="text-sm font-semibold text-primary hover:underline">
-            Lihat Semua
-          </Link>
+      {/* ================= BARIS 2: RIWAYAT JURNAL + RIWAYAT HASIL TES ================= */}
+      <div className="grid gap-4 lg:grid-cols-2 items-start">
+        {/* RIWAYAT JURNAL */}
+        <div>
+          <div className="mb-3 flex items-center justify-between">
+            <h3 className="text-lg font-bold text-ink sm:text-xl">Riwayat Jurnal</h3>
+            <Link href="/dashboard/diary" className="text-sm font-semibold text-primary hover:underline">
+              Lihat Semua
+            </Link>
+          </div>
+
+          <Card className="border-none p-5 shadow-sm sm:p-6">
+            {loading ? (
+              <p className="py-6 text-center text-sm text-ink-muted">Memuat riwayat jurnal...</p>
+            ) : entries.length === 0 ? (
+              <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-primary-lighter bg-primary-bg/40 px-6 py-8 text-center">
+                <BookHeart className="h-7 w-7 text-primary" />
+                <p className="text-base font-semibold text-ink">Belum ada jurnal</p>
+                <p className="max-w-xs text-sm text-ink-muted">
+                  Catatan moodmu akan muncul di sini setelah kamu mengisi diary.
+                </p>
+                <Link href="/dashboard/diary" className="mt-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-primary to-secondary px-5 py-2 text-sm font-semibold text-white shadow-md shadow-blue-200 transition-transform duration-200 ease-out hover:scale-105 active:scale-95">
+                    + Isi Jurnal
+                  </span>
+                </Link>
+              </div>
+            ) : (
+              <div className="divide-y divide-gray-100">
+                {entries.slice(0, 5).map((e) => {
+                  const cat = categoryOf(e.mood_score ?? 5);
+                  const date = new Date(e.created_at);
+                  return (
+                    <div key={e.id} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
+                      <span className="text-xl leading-none">{cat.emoji}</span>
+                      <div className="flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className={`text-sm font-semibold ${cat.text}`}>{cat.label}</span>
+                          <span className="text-xs text-ink-muted">
+                            {date.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}
+                            {" · "}
+                            {date.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
+                          </span>
+                        </div>
+                        {e.note && <p className="mt-1 text-sm text-ink-muted">{e.note}</p>}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
         </div>
 
-        <Card className="border-none p-5 shadow-sm sm:p-6">
-          {loading ? (
-            <p className="py-6 text-center text-sm text-ink-muted">Memuat riwayat jurnal...</p>
-          ) : entries.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-primary-lighter bg-primary-bg/40 px-6 py-10 text-center">
-              <BookHeart className="h-7 w-7 text-primary" />
-              <p className="text-base font-semibold text-ink">Belum ada jurnal</p>
-              <p className="max-w-xs text-sm text-ink-muted">
-                Catatan moodmu akan muncul di sini setelah kamu mengisi diary.
-              </p>
-              <Link href="/dashboard/diary" className="mt-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-primary to-secondary px-5 py-2 text-sm font-semibold text-white shadow-md shadow-purple-200 transition-transform duration-200 ease-out hover:scale-105 active:scale-95">
-                  + Isi Jurnal
-                </span>
-              </Link>
-            </div>
-          ) : (
-            <div className="divide-y divide-gray-100">
-              {entries.slice(0, 5).map((e) => {
-                const cat = categoryOf(e.mood_score ?? 5);
-                const date = new Date(e.created_at);
-                return (
-                  <div key={e.id} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
-                    <span className="text-xl leading-none">{cat.emoji}</span>
-                    <div className="flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className={`text-sm font-semibold ${cat.text}`}>{cat.label}</span>
-                        <span className="text-xs text-ink-muted">
-                          {date.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}
-                          {" · "}
-                          {date.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
-                        </span>
+        {/* RIWAYAT HASIL TES */}
+        <div>
+          <div className="mb-3 flex items-center justify-between">
+            <h3 className="text-lg font-bold text-ink sm:text-xl">Riwayat Hasil Tes</h3>
+            <Link href="/dashboard/screening" className="text-sm font-semibold text-primary hover:underline">
+              Lihat Semua
+            </Link>
+          </div>
+
+          <Card className="border-none p-5 shadow-sm sm:p-6">
+            {loadingResults ? (
+              <p className="py-6 text-center text-sm text-ink-muted">Memuat hasil tes...</p>
+            ) : results.length === 0 ? (
+              <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-primary-lighter bg-primary-bg/40 px-6 py-8 text-center">
+                <ClipboardCheck className="h-7 w-7 text-primary" />
+                <p className="text-base font-semibold text-ink">Belum ada hasil tes</p>
+                <p className="max-w-xs text-sm text-ink-muted">
+                  Hasil tes screening PHQ-9 dan GAD-7 akan muncul di sini.
+                </p>
+                <Link href="/dashboard/screening" className="mt-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-primary to-secondary px-5 py-2 text-sm font-semibold text-white shadow-md shadow-blue-200 transition-transform duration-200 ease-out hover:scale-105 active:scale-95">
+                    + Mulai Tes
+                  </span>
+                </Link>
+              </div>
+            ) : (
+              <div className="divide-y divide-gray-100">
+                {results.slice(0, 5).map((r) => {
+                  const t = tests[r.test_id];
+                  const ranges = t?.ranges ?? [];
+                  const maxScore = ranges.length ? ranges[ranges.length - 1].max : 0;
+                  const color = ranges.find((x) => x.label === r.severity)?.color ?? "#9ca3af";
+                  const date = new Date(r.created_at);
+                  return (
+                    <div key={r.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                      <span className="text-xl leading-none">{t?.emoji ?? "📋"}</span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="truncate text-sm font-semibold text-ink">
+                            {t?.title ?? r.test_id.toUpperCase()}
+                            <span className="ml-1.5 font-normal text-ink-muted">{t?.subtitle}</span>
+                          </span>
+                          <span className="shrink-0 text-xs text-ink-muted">
+                            {date.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}
+                          </span>
+                        </div>
+                        <div className="mt-1 flex items-center gap-2">
+                          <span
+                            className="rounded-full px-2.5 py-0.5 text-xs font-semibold text-white"
+                            style={{ backgroundColor: color }}
+                          >
+                            {r.severity}
+                          </span>
+                          <span className="text-xs text-ink-muted">
+                            Skor {r.total_score}
+                            {maxScore ? `/${maxScore}` : ""}
+                          </span>
+                        </div>
                       </div>
-                      {e.note && <p className="mt-1 text-sm text-ink-muted">{e.note}</p>}
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </Card>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
+        </div>
       </div>
 
       {/* QUICK LINKS */}
