@@ -24,7 +24,8 @@ export default async function DashboardLayout({
   return (
     <div className="flex min-h-screen flex-col bg-primary-bg md:flex-row">
       <Sidebar userEmail={userEmail} userName={userName} />
-      <main className="flex-1 overflow-y-auto p-4 md:p-8">{children}</main>
+      {/* pt-16: ruang untuk tombol menu yang menempel di pojok kiri atas, supaya judul tidak tertutup */}
+      <main className="flex-1 overflow-y-auto px-4 pb-4 pt-16 md:px-8 md:pb-8">{children}</main>
     </div>
   );
 }
