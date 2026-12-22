@@ -4,23 +4,10 @@ import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { toast } from "sonner";
 import { CalendarDays, ChevronLeft, ChevronRight, Pencil, Trash2, Check, X, ListChecks } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { MOODS, moodFromScore, type MoodKey } from "@/lib/moods";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
-// Daftar mood — warnanya disamakan dengan halaman Dashboard & Diary supaya konsisten.
-const MOODS = [
-  { key: "sangat_bahagia", label: "Sangat Bahagia", emoji: "😄", score: 9, ring: "border-yellow-200", text: "text-yellow-600", color: "#eab308" },
-  { key: "bahagia", label: "Bahagia", emoji: "🙂", score: 7, ring: "border-green-200", text: "text-green-600", color: "#22c55e" },
-  { key: "netral", label: "Netral", emoji: "😐", score: 5, ring: "border-gray-200", text: "text-gray-500", color: "#9ca3af" },
-  { key: "sedih", label: "Sedih", emoji: "🙁", score: 3, ring: "border-blue-200", text: "text-blue-600", color: "#3b82f6" },
-  { key: "sangat_sedih", label: "Sangat Sedih", emoji: "😢", score: 1, ring: "border-purple-200", text: "text-purple-600", color: "#8b5cf6" },
-] as const;
-
-type MoodKey = (typeof MOODS)[number]["key"];
-
-function scoreToMood(score: number) {
-  return MOODS.reduce((closest, m) => (Math.abs(m.score - score) < Math.abs(closest.score - score) ? m : closest));
-}
 
 type Entry = {
   id: string;
@@ -90,7 +77,7 @@ export default function CalendarPage() {
   function startEdit(entry: Entry) {
     setConfirmDeleteId(null);
     setEditingId(entry.id);
-    setEditSelected(scoreToMood(entry.mood_score).key);
+    setEditSelected(moodFromScore(entry.mood_score).key);
     setEditNote(entry.note ?? "");
   }
 
@@ -167,7 +154,7 @@ export default function CalendarPage() {
     .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
     .forEach((e) => {
       const day = new Date(e.created_at).getDate();
-      const color = scoreToMood(e.mood_score ?? 5).color;
+      const color = moodFromScore(e.mood_score ?? 5).color;
       (moodColorsByDay[day] ??= []).push(color);
     });
 
@@ -375,7 +362,7 @@ export default function CalendarPage() {
             ) : (
               <div className="divide-y divide-gray-100">
                 {filteredEntries.map((e) => {
-                  const mood = scoreToMood(e.mood_score);
+                  const mood = moodFromScore(e.mood_score);
                   const date = new Date(e.created_at);
                   const isEditing = editingId === e.id;
                   const isConfirmingDelete = confirmDeleteId === e.id;

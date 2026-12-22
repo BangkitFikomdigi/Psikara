@@ -61,7 +61,7 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
     doc
       .fontSize(24)
       .font("Helvetica-Bold")
-      .text("SehatJiwa - Hasil Tes Screening", { align: "center" });
+      .text("Psikara - Hasil Tes Screening", { align: "center" });
 
     doc.moveDown(0.5);
     doc

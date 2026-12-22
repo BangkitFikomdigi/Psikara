@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import { APP_NAME } from "@/lib/brand";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -127,8 +128,8 @@ export function Sidebar({ userEmail, userName }: { userEmail: string; userName: 
         )}
       >
         <Link href="/dashboard" className="mb-8 flex items-center gap-2 text-xl font-extrabold text-primary">
-          <Image src="/logo.png" alt="MindMe" width={28} height={28} className="h-7 w-7" />
-          Mind<span className="text-secondary">Me</span>
+          <Image src="/logo.png" alt={APP_NAME} width={28} height={28} className="h-7 w-7" />
+          {APP_NAME}
         </Link>
 
         <ul className="flex-1 space-y-1">

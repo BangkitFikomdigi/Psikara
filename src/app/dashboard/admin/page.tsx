@@ -38,7 +38,7 @@ export default function AdminDashboard() {
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold text-ink">Admin Dashboard</h1>
-        <p className="text-ink-muted">Kelola data dan pengguna SehatJiwa</p>
+        <p className="text-ink-muted">Kelola data dan pengguna Psikara</p>
       </div>
 
       {/* Stats Cards */}

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import { toast } from "sonner";
 import Image from "next/image";
+import { APP_NAME } from "@/lib/brand";
 import { Mail, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,8 +47,8 @@ export default function LoginPage() {
         className="w-full max-w-md rounded-xl bg-white p-8 shadow-softLg"
       >
         <Link href="/" className="mb-6 flex items-center justify-center gap-2 text-2xl font-extrabold text-primary">
-          <Image src="/logo.png" alt="MindMe" width={28} height={28} className="h-7 w-7" />
-          Mind<span className="text-secondary">Me</span>
+          <Image src="/logo.png" alt={APP_NAME} width={28} height={28} className="h-7 w-7" />
+          {APP_NAME}
         </Link>
         <h1 className="mb-1 text-center text-xl font-bold text-ink">Selamat datang kembali</h1>
         <p className="mb-6 text-center text-sm text-ink-muted">

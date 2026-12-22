@@ -154,7 +154,7 @@ export function MoodInsights({
         </p>
         {needsCare && (
           <p className="mt-2 text-sm leading-relaxed text-rose-500">
-            Beberapa hari terakhir terasa berat. Coba istirahat sejenak atau ngobrol dengan AI Psikara.
+            Beberapa hari terakhir terasa berat. Coba istirahat sejenak atau ngobrol dengan Kawan Psikara.
           </p>
         )}
       </div>

@@ -5,6 +5,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { Card } from "@/components/ui/card";
 import { BookHeart, ClipboardCheck } from "lucide-react";
 import { tests, type TestId } from "@/lib/screening-data";
+import { MOODS, moodFromScore } from "@/lib/moods";
 import { InteractiveAquarium } from "./interactive-aquarium";
 import { MoodInsights } from "./mood-insights";
 
@@ -24,6 +25,10 @@ type ScreeningResult = {
   severity: string;
   created_at: string;
 };
+
+// Kategori mood dari lib/moods (sama dengan Diary & Kalender), urut dari sedih ke bahagia.
+const moodCategories = [...MOODS].reverse();
+const categoryOf = moodFromScore;
 
 export default function DashboardHome() {
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -61,18 +66,6 @@ export default function DashboardHome() {
   }
 
   const savedMoodCount = entries?.length ?? 0;
-
-  // Kategori mood berdasarkan skor 0–10 (skala yang sama dipakai di halaman Diary)
-  // "color" dipakai untuk lapisan air di akuarium & warna kalender, biar konsisten satu sama lain.
-  const moodCategories = [
-    { label: "Sangat Sedih", emoji: "😭", min: 0, max: 2, ring: "border-purple-200", text: "text-purple-500", color: "#8b5cf6" },
-    { label: "Sedih", emoji: "😢", min: 3, max: 4, ring: "border-blue-200", text: "text-blue-500", color: "#3b82f6" },
-    { label: "Netral", emoji: "😐", min: 5, max: 6, ring: "border-gray-200", text: "text-gray-500", color: "#9ca3af" },
-    { label: "Bahagia", emoji: "😌", min: 7, max: 8, ring: "border-green-200", text: "text-green-500", color: "#22c55e" },
-    { label: "Sangat Bahagia", emoji: "🥰", min: 9, max: 10, ring: "border-yellow-200", text: "text-yellow-500", color: "#eab308" },
-  ];
-  const categoryOf = (score: number) =>
-    moodCategories.find((c) => score >= c.min && score <= c.max) ?? moodCategories[2];
 
   // Emoji & ekspresi mood terakhir yang ditambahkan (entri paling baru)
   const lastCategory = entries && entries.length > 0 ? categoryOf(entries[0].mood_score ?? 5) : undefined;

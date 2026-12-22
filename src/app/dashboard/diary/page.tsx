@@ -5,27 +5,13 @@ import { motion } from "motion/react";
 import { toast } from "sonner";
 import { Fish, Pencil, Trash2, Check, X, BookHeart } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { MOODS, moodFromScore, type MoodKey } from "@/lib/moods";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { InteractiveAquarium } from "../interactive-aquarium";
 import { EmojiPickerButton } from "./emoji-picker";
 
-const MOODS = [
-  { key: "sangat_bahagia", label: "Sangat Bahagia", emoji: "😄", score: 9, ring: "border-yellow-200", text: "text-yellow-600", color: "#eab308" },
-  { key: "bahagia", label: "Bahagia", emoji: "🙂", score: 7, ring: "border-green-200", text: "text-green-600", color: "#22c55e" },
-  { key: "netral", label: "Netral", emoji: "😐", score: 5, ring: "border-gray-200", text: "text-gray-500", color: "#9ca3af" },
-  { key: "sedih", label: "Sedih", emoji: "🙁", score: 3, ring: "border-blue-200", text: "text-blue-600", color: "#3b82f6" },
-  { key: "sangat_sedih", label: "Sangat Sedih", emoji: "😢", score: 1, ring: "border-purple-200", text: "text-purple-600", color: "#8b5cf6" },
-] as const;
-
-type MoodKey = (typeof MOODS)[number]["key"];
-
-function scoreToMood(score: number) {
-  return MOODS.reduce((closest, m) =>
-    Math.abs(m.score - score) < Math.abs(closest.score - score) ? m : closest
-  );
-}
 
 type MoodEntry = {
   id: string;
@@ -128,7 +114,7 @@ export default function DiaryPage() {
   const counts = useMemo(
     () =>
       MOODS.reduce<Record<string, number>>((acc, m) => {
-        acc[m.key] = moodEntries.filter((e) => scoreToMood(e.mood_score).key === m.key).length;
+        acc[m.key] = moodEntries.filter((e) => moodFromScore(e.mood_score).key === m.key).length;
         return acc;
       }, {}),
     [moodEntries]
@@ -136,7 +122,7 @@ export default function DiaryPage() {
 
   const lastMoodExpression: "senang" | "netral" | "sedih" | undefined = useMemo(() => {
     if (moodEntries.length === 0) return undefined;
-    const last = scoreToMood(moodEntries[0].mood_score ?? 5);
+    const last = moodFromScore(moodEntries[0].mood_score ?? 5);
     if (last.key === "bahagia" || last.key === "sangat_bahagia") return "senang";
     if (last.key === "sedih" || last.key === "sangat_sedih") return "sedih";
     return "netral";
@@ -147,7 +133,7 @@ export default function DiaryPage() {
       moodEntries
         .slice()
         .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
-        .map((e) => scoreToMood(e.mood_score ?? 5).color),
+        .map((e) => moodFromScore(e.mood_score ?? 5).color),
     [moodEntries]
   );
 
@@ -186,7 +172,7 @@ export default function DiaryPage() {
   function startEditMood(entry: MoodEntry) {
     setConfirmDeleteMoodId(null);
     setEditingMoodId(entry.id);
-    setEditMoodSelected(scoreToMood(entry.mood_score).key);
+    setEditMoodSelected(moodFromScore(entry.mood_score).key);
     setEditMoodEmoji(entry.mood_emoji ?? null);
   }
 
@@ -435,7 +421,7 @@ export default function DiaryPage() {
             ) : (
               <div className="divide-y divide-gray-100">
                 {moodEntries.map((e) => {
-                  const mood = scoreToMood(e.mood_score);
+                  const mood = moodFromScore(e.mood_score);
                   const date = new Date(e.created_at);
                   const isEditing = editingMoodId === e.id;
                   const isConfirmingDelete = confirmDeleteMoodId === e.id;
