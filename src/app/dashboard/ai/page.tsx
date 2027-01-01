@@ -160,7 +160,7 @@ export default function AiChatPage() {
   }
 
   return (
-    <div className="relative flex h-[calc(100vh-5rem)] w-full overflow-hidden p-4 md:h-[calc(100vh-6rem)]">
+    <div className="relative flex h-[calc(100dvh-6rem)] w-full overflow-hidden lg:h-[calc(100dvh-4rem)]">
       
       {/* ==================== PANEL KIRI (Area Chat Utama) ==================== */}
       <Card className="flex flex-1 flex-col overflow-hidden p-0 rounded-lg border-slate-200 shadow-sm bg-white transition-all duration-300">

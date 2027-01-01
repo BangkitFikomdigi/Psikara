@@ -9,7 +9,7 @@ import { MOODS, moodFromScore, type MoodKey } from "@/lib/moods";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { InteractiveAquarium } from "../interactive-aquarium";
+import { MoodAquarium } from "@/components/dashboard/mood-aquarium";
 import { EmojiPickerButton } from "./emoji-picker";
 
 
@@ -117,23 +117,6 @@ export default function DiaryPage() {
         acc[m.key] = moodEntries.filter((e) => moodFromScore(e.mood_score).key === m.key).length;
         return acc;
       }, {}),
-    [moodEntries]
-  );
-
-  const lastMoodExpression: "senang" | "netral" | "sedih" | undefined = useMemo(() => {
-    if (moodEntries.length === 0) return undefined;
-    const last = moodFromScore(moodEntries[0].mood_score ?? 5);
-    if (last.key === "bahagia" || last.key === "sangat_bahagia") return "senang";
-    if (last.key === "sedih" || last.key === "sangat_sedih") return "sedih";
-    return "netral";
-  }, [moodEntries]);
-
-  const moodColors = useMemo(
-    () =>
-      moodEntries
-        .slice()
-        .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
-        .map((e) => moodFromScore(e.mood_score ?? 5).color),
     [moodEntries]
   );
 
@@ -306,7 +289,7 @@ export default function DiaryPage() {
         <h1 className="flex items-center gap-2 text-2xl font-bold text-ink">
           <Fish className="h-6 w-6 text-primary" /> Diary Mood
         </h1>
-        <p className="text-sm text-ink-muted">Setiap kali kamu mencatat perasaan, akuariummu terisi sedikit lebih penuh.</p>
+        <p className="text-sm text-ink-muted">Setiap perasaan yang kamu catat menjadi satu lapisan warna. Akuarium menampilkan 9 catatan terakhir.</p>
       </div>
 
       <Card className="border-none p-4 sm:p-6 shadow-softLg transition-all duration-300 ease-out motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 bg-white/50 backdrop-blur-sm space-y-6">
@@ -325,15 +308,10 @@ export default function DiaryPage() {
           <motion.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            className="flex w-full flex-col items-center gap-3 xl:w-1/3"
+            className="flex w-full flex-col items-center gap-4 rounded-xl bg-[#c5e3f3] p-5 xl:w-1/3"
           >
-            <InteractiveAquarium
-              totalMoods={moodEntries.length}
-              lastMoodExpression={lastMoodExpression}
-              moodColors={moodColors}
-              showHint={false}
-            />
-            <span className="rounded-full border border-purple-100 bg-white px-4 py-2 text-sm font-semibold text-purple-700 shadow-sm">
+            <MoodAquarium entries={moodEntries} className="block h-auto w-full max-w-[17rem]" />
+            <span className="text-base font-semibold text-ink">
               {loadingMood ? "Memuat..." : `${moodEntries.length} catatan mood tersimpan`}
             </span>
           </motion.div>

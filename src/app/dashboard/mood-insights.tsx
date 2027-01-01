@@ -1,174 +1,142 @@
-"use client";
+import Link from "next/link";
+import { Card } from "@/components/ui/card";
+import { buttonVariants } from "@/components/ui/button";
+import { MoodFace } from "@/components/landing/fishbowl";
+import { MOODS, moodFromScore } from "@/lib/moods";
+import type { Day, summarizeMoods } from "@/lib/mood-summary";
+import { cn } from "@/lib/utils";
 
-import { useMemo } from "react";
-import { BarChart3, Sparkles } from "lucide-react";
+type Summary = ReturnType<typeof summarizeMoods>;
 
-export type InsightEntry = { id: string; mood_score: number; created_at: string };
+const shortDay = (d: Date) => d.toLocaleDateString("id-ID", { weekday: "short" });
+const longDate = (d: Date) => d.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long" });
 
-export type InsightCategory = {
-  label: string;
-  emoji: string;
-  min: number;
-  max: number;
-  color: string;
-};
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-const SHORT_DAYS = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
-
-const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
-
-export function MoodInsights({
-  entries,
-  categories,
-  loading,
-}: {
-  entries: InsightEntry[];
-  categories: InsightCategory[];
-  loading?: boolean;
-}) {
-  const data = useMemo(() => {
-    const catOf = (s: number) => categories.find((c) => s >= c.min && s <= c.max) ?? categories[2];
-    const now = new Date();
-    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    const items = entries.map((e) => ({ score: e.mood_score ?? 5, date: new Date(e.created_at) }));
-    const total = items.length;
-
-    const overallAvg = avg(items.map((e) => e.score));
-
-    // Tren: 7 hari terakhir vs 7 hari sebelumnya
-    const last7 = items.filter((e) => e.date.getTime() >= todayStart - 6 * DAY_MS);
-    const prev7 = items.filter(
-      (e) => e.date.getTime() >= todayStart - 13 * DAY_MS && e.date.getTime() < todayStart - 6 * DAY_MS
-    );
-    const a7 = avg(last7.map((e) => e.score));
-    const p7 = avg(prev7.map((e) => e.score));
-    const delta = a7 !== null && p7 !== null ? a7 - p7 : null;
-
-    // Streak hari berturut-turut
-    const days = new Set(items.map((e) => dayKey(e.date)));
-    let streak = 0;
-    let cursor = new Date(todayStart);
-    if (!days.has(dayKey(cursor))) cursor = new Date(todayStart - DAY_MS);
-    while (days.has(dayKey(cursor))) {
-      streak++;
-      cursor = new Date(cursor.getTime() - DAY_MS);
-    }
-
-    // Perasaan yang paling sering muncul
-    const dist = categories.map((c) => ({ ...c, count: items.filter((e) => catOf(e.score).label === c.label).length }));
-    const dominant = dist.reduce((a, b) => (b.count > a.count ? b : a), dist[0]);
-
-    // Grafik 7 hari
-    const week = Array.from({ length: 7 }, (_, i) => {
-      const start = todayStart - (6 - i) * DAY_MS;
-      const a = avg(
-        items.filter((e) => e.date.getTime() >= start && e.date.getTime() < start + DAY_MS).map((e) => e.score)
-      );
-      return {
-        label: SHORT_DAYS[new Date(start).getDay()],
-        avg: a,
-        color: a !== null ? catOf(Math.round(a)).color : undefined,
-        isToday: i === 6,
-      };
-    });
-
-    const lowShare = last7.length ? last7.filter((e) => e.score <= 4).length / last7.length : 0;
-
-    return { total, overallAvg, delta, streak, dominant, week, lowShare, last7Count: last7.length, catOf };
-  }, [entries, categories]);
-
-  const shell = "flex h-full flex-col gap-4 rounded-[2rem] border border-gray-100 bg-white p-5 shadow-sm xl:p-6";
-
-  if (loading) {
-    return <div className={`${shell} items-center justify-center text-sm text-ink-muted`}>Menghitung statistik...</div>;
-  }
-
-  if (data.total === 0) {
-    return (
-      <div className={`${shell} items-center justify-center text-center`}>
-        <BarChart3 className="h-7 w-7 text-primary" />
-        <p className="text-base font-semibold text-ink">Belum ada statistik</p>
-        <p className="max-w-xs text-sm text-ink-muted">Isi mood pertamamu, lalu akuarium terisi dan analisis muncul di sini.</p>
-      </div>
-    );
-  }
-
-  const { overallAvg, delta, dominant } = data;
-  const avgCat = overallAvg !== null ? data.catOf(Math.round(overallAvg)) : undefined;
-
-  // Analisis singkat: maksimal 2 kalimat
-  const trend =
-    delta === null
-      ? "Terus isi mood tiap hari agar tren mingguanmu terlihat."
-      : delta >= 0.7
-      ? "Moodmu membaik dibanding minggu lalu."
-      : delta <= -0.7
-      ? "Moodmu sedikit menurun dibanding minggu lalu."
-      : "Moodmu relatif stabil dibanding minggu lalu.";
-  const common =
-    dominant && dominant.count > 0 ? `Paling sering kamu rasakan: ${dominant.emoji} ${dominant.label}.` : "";
-  const needsCare = data.lowShare >= 0.4 && data.last7Count >= 3;
-
+/** Kesimpulan, angka, dan grafik untuk 7 hari terakhir. */
+export function WeekCard({ summary, total }: { summary: Summary; total: number }) {
+  const { week, weekAvg, streak, needsCare, message } = summary;
   return (
-    <div className={shell}>
-      <h3 className="flex items-center justify-center gap-2 text-center text-base font-semibold text-gray-700 sm:text-lg">
-        <BarChart3 className="h-4 w-4 text-primary" /> Statistik Mood
-      </h3>
+    <Card className="flex flex-col">
+      <h2 className="text-lg font-bold text-ink">7 hari terakhir</h2>
+      <p className="mt-1 max-w-[48ch] text-base leading-relaxed text-ink/80">{message}</p>
 
-      {/* 3 ANGKA UTAMA */}
-      <div className="grid grid-cols-3 gap-2.5">
-        <Stat label="Catatan" value={String(data.total)} />
-        <Stat label="Rata-rata" value={overallAvg !== null ? overallAvg.toFixed(1) : "-"} sub={avgCat?.emoji} />
-        <Stat label="Streak" value={`${data.streak} hr`} sub="🔥" />
-      </div>
-
-      {/* GRAFIK 7 HARI */}
-      <div>
-        <div className="flex h-20 items-end gap-1.5">
-          {data.week.map((d, i) => (
-            <div key={i} className="flex flex-1 flex-col items-center gap-1" title={d.avg !== null ? `Rata-rata ${d.avg.toFixed(1)}` : "Belum ada catatan"}>
-              <div className="flex h-14 w-full items-end">
-                <div
-                  className="w-full rounded-t-md transition-all duration-700"
-                  style={{
-                    height: d.avg !== null ? `${Math.max(10, (d.avg / 10) * 100)}%` : "8%",
-                    backgroundColor: d.color ?? "#e5e7eb",
-                  }}
-                />
-              </div>
-              <span className={`text-[10px] ${d.isToday ? "font-bold text-primary" : "text-ink-muted"}`}>{d.label}</span>
-            </div>
-          ))}
+      {needsCare && (
+        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
+          <Link href="/dashboard/ai" className={buttonVariants()}>
+            Cerita ke Kawan Psikara
+          </Link>
+          <a href="tel:119,8" className="rounded py-2 text-base font-semibold text-[#b42335] underline underline-offset-4">
+            Telepon 119 ext. 8
+          </a>
         </div>
-      </div>
+      )}
 
-      {/* ANALISIS SINGKAT */}
-      <div className="rounded-2xl bg-primary-bg/70 p-4">
-        <p className="mb-1 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-primary">
-          <Sparkles className="h-3.5 w-3.5" /> Analisis singkat
-        </p>
-        <p className="text-sm leading-relaxed text-gray-600">
-          {trend} {common}
-        </p>
-        {needsCare && (
-          <p className="mt-2 text-sm leading-relaxed text-rose-500">
-            Beberapa hari terakhir terasa berat. Coba istirahat sejenak atau ngobrol dengan Kawan Psikara.
-          </p>
-        )}
-      </div>
+      <ol className="mt-6 grid flex-1 grid-cols-7 gap-1.5 sm:gap-3">
+        {week.map((d) => {
+          const mood = d.avg === null ? null : moodFromScore(d.avg);
+          return (
+            <li key={d.date.toISOString()} className="flex flex-col">
+              <span className="flex h-36 shrink-0 grow items-end">
+                {mood && d.avg !== null ? (
+                  <span
+                    className="flex w-full justify-center rounded-t-2xl pt-1 text-ink"
+                    style={{ height: `${25 + d.avg * 7.5}%`, backgroundColor: mood.color }}
+                  >
+                    <MoodFace score={mood.score} className="h-7 w-7 sm:h-9 sm:w-9" />
+                  </span>
+                ) : (
+                  <span className="h-1.5 w-full rounded-full bg-slate-200" />
+                )}
+              </span>
+              <span className={cn("mt-2 text-center text-sm", d.isToday ? "font-bold text-ink" : "text-ink/70")} aria-hidden>
+                {shortDay(d.date)}
+              </span>
+              <span className="sr-only">
+                {longDate(d.date)}: {mood && d.avg !== null ? `${mood.label}, rata-rata ${d.avg.toFixed(1)} dari 10` : "belum ada catatan"}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+
+      <dl className="mt-6 flex flex-wrap gap-x-10 gap-y-4">
+        <Figure
+          label="Rata-rata 7 hari"
+          value={weekAvg === null ? "Belum ada" : `${weekAvg.toLocaleString("id-ID", { maximumFractionDigits: 1 })} dari 10`}
+          note={weekAvg === null ? undefined : moodFromScore(weekAvg).label}
+        />
+        <Figure label="Berturut-turut" value={`${streak} hari`} />
+        <Figure label="Semua catatan" value={total >= 500 ? "500+" : String(total)} />
+      </dl>
+    </Card>
+  );
+}
+
+function Figure({ label, value, note }: { label: string; value: string; note?: string }) {
+  return (
+    <div>
+      <dt className="text-sm text-ink/70">{label}</dt>
+      <dd className="text-xl font-bold text-ink">
+        {value}
+        {note && <span className="ml-2 text-base font-medium text-ink/70">{note}</span>}
+      </dd>
     </div>
   );
 }
 
-function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
+function stack(day: Day) {
+  const step = 100 / day.moods.length;
+  const stops = day.moods.map((m, i) => `${m.color} ${i * step}% ${(i + 1) * step}%`).join(", ");
+  return { backgroundImage: `linear-gradient(to top, ${stops})` };
+}
+
+/** Lima minggu terakhir, jadi tetap terisi walaupun bulan baru dimulai. */
+export function FiveWeeksCard({ days }: { days: Day[] }) {
   return (
-    <div className="rounded-2xl border border-gray-100 bg-slate-50/70 px-3 py-2.5 text-center">
-      <div className="text-[11px] font-medium text-ink-muted">{label}</div>
-      <div className="text-xl font-bold text-ink">
-        {value} {sub && <span className="text-base">{sub}</span>}
+    <Card className="flex flex-col">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-lg font-bold text-ink">5 minggu terakhir</h2>
+        <Link href="/dashboard/calendar" className="rounded text-base font-semibold text-primary underline-offset-4 hover:underline">
+          Buka kalender
+        </Link>
       </div>
-    </div>
+      <div className="mt-4 grid grid-cols-7 gap-1.5 text-center text-sm text-ink/70" aria-hidden>
+        {days.slice(0, 7).map((d) => (
+          <span key={d.date.getDay()}>{shortDay(d.date)}</span>
+        ))}
+      </div>
+      <ol className="mt-2 grid flex-1 auto-rows-fr grid-cols-7 gap-1.5">
+        {days.map((d, i) => {
+          const has = d.moods.length > 0;
+          const newMonth = i === 0 || d.date.getDate() === 1;
+          return (
+            <li
+              key={d.date.toISOString()}
+              title={has ? `${longDate(d.date)}: ${d.moods.map((m) => m.label).join(", ")}` : undefined}
+              className={cn(
+                "flex min-h-[2.75rem] flex-col items-center justify-center rounded-lg text-sm leading-tight",
+                has ? "font-bold text-ink" : d.isFuture ? "text-ink/40" : "bg-slate-100 text-ink/70",
+                d.isToday && "outline outline-2 outline-offset-2 outline-primary"
+              )}
+              style={has ? stack(d) : undefined}
+            >
+              <span aria-hidden>{d.date.getDate()}</span>
+              {newMonth && <span aria-hidden className="text-xs">{d.date.toLocaleDateString("id-ID", { month: "short" })}</span>}
+              <span className="sr-only">
+                {longDate(d.date)}
+                {has ? `: ${d.moods.map((m) => m.label).join(", ")}` : d.isFuture ? "" : ": belum ada catatan"}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+      <ul className="mt-5 flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-ink/80">
+        {[...MOODS].reverse().map((m) => (
+          <li key={m.key} className="flex items-center gap-1.5">
+            <span className="h-3 w-3 rounded-full" style={{ backgroundColor: m.color }} />
+            {m.label}
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }

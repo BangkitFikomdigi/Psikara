@@ -22,10 +22,10 @@ export default async function DashboardLayout({
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-primary-bg md:flex-row">
+    <div className="min-h-screen bg-primary-bg lg:flex">
       <Sidebar userEmail={userEmail} userName={userName} />
-      {/* pt-16: ruang untuk tombol menu yang menempel di pojok kiri atas, supaya judul tidak tertutup */}
-      <main className="flex-1 overflow-y-auto px-4 pb-4 pt-16 md:px-8 md:pb-8">{children}</main>
+      {/* pb-20: ruang untuk menu bawah di ponsel dan tablet */}
+      <main className="min-w-0 flex-1 px-4 pb-20 pt-4 md:px-8 lg:py-8">{children}</main>
     </div>
   );
 }

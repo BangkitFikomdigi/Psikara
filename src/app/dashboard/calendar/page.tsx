@@ -210,7 +210,7 @@ export default function CalendarPage() {
     : `Jurnal · ${monthLabel}`;
 
   return (
-    <div className="flex h-full min-h-[calc(100vh-5rem)] flex-col gap-6 md:min-h-[calc(100vh-6rem)]">
+    <div className="flex h-full min-h-[calc(100dvh-6rem)] flex-col gap-6 lg:min-h-[calc(100dvh-4rem)]">
       <div>
         <h1 className="flex items-center gap-2 text-2xl font-bold text-ink">
           <CalendarDays className="h-6 w-6 text-primary" /> Kalender Mood
