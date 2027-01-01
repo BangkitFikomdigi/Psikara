@@ -28,9 +28,18 @@ body {
   -webkit-text-fill-color: transparent;
   background-clip: text;
 }
-@keyframes dropWater {
-  0% { transform: translateY(0) scale(1); opacity: 0; }
-  20% { transform: translateY(20px) scale(1); opacity: 1; }
-  80% { transform: translateY(120px) scale(0.8); opacity: 1; }
-  100% { transform: translateY(140px) scale(2.5); opacity: 0; }
+
+/* Akuarium di landing page */
+.bowl-layer {
+  transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: bowlRise 900ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.bowl-wave { animation: bowlWave 7s ease-in-out infinite alternate; }
+.bowl-eyes { transform-origin: 200px 204px; animation: bowlBlink 5s infinite; }
+@keyframes bowlRise { from { transform: translateY(400px); } }
+@keyframes bowlWave { from { transform: translateX(-50px); } to { transform: translateX(50px); } }
+@keyframes bowlBlink { 0%, 95%, 100% { transform: scaleY(1); } 97.5% { transform: scaleY(0.1); } }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .bowl-layer, .bowl-wave, .bowl-eyes { animation: none; transition: none; }
 }
