@@ -24,7 +24,7 @@ production-ready.
 | **Shadcn UI (pola)** | Komponen `Button`, `Card`, `Input`, dsb di `src/components/ui` |
 | **PostgreSQL (local)** | Database (diary, chat history, hasil screening) |
 | **Drizzle ORM** | Query builder & migration ke Postgres, type-safe |
-| **Better Auth** | Auth (email/password), session disimpan di Postgres |
+| **Better Auth** | Auth (Google, email/password saat pendaftaran, magic link saat login), session disimpan di Postgres |
 | **Upstash** | Redis untuk rate-limit chat AI (15 pesan/menit) & cache artikel Perpustakaan |
 | **Google Cloud AI (Gemini API)** | Model `gemini-1.5-flash` untuk fitur "Kawan SehatJiwa" (AI chat empatik) |
 | **Motion (Framer Motion)** | Animasi fade-in, transisi chat, hover card |
@@ -94,14 +94,33 @@ npm run dev
 
 Buka http://localhost:3000
 
+## Login tanpa password via email
+
+Login email mengirim magic link lewat Gmail SMTP. Ini tidak memerlukan domain
+khusus, tetapi cocok untuk demo/penggunaan kecil karena Gmail menerapkan batas
+pengiriman. Aktifkan Verifikasi 2 Langkah pada akun Google, lalu buat
+[App Password](https://support.google.com/accounts/answer/185833?hl=id) dan
+tambahkan ke `.env.local`:
+
+```env
+GMAIL_SMTP_USER=akunmu@gmail.com
+GMAIL_SMTP_APP_PASSWORD=password_aplikasi_google
+```
+
+Gunakan App Password, bukan password akun Google. Jangan bagikan atau commit
+App Password. Alamat Gmail tersebut menjadi pengirim email. Tautan hanya
+dikirim untuk akun yang sudah terdaftar, kedaluwarsa dalam 5 menit, dan hanya
+bisa dipakai sekali. Pendaftaran akun baru tetap menggunakan formulir email dan
+password. Login email dengan password tetap tersedia sebagai opsi cadangan.
+
 ## Struktur Folder
 
 ```
 src/
   app/
     page.tsx                 → Landing Page
-    login/page.tsx           → Login (Supabase Auth)
-    register/page.tsx        → Register (Supabase Auth)
+    login/page.tsx           → Login (Better Auth: magic link, password, Google)
+    register/page.tsx        → Register (Better Auth)
     dashboard/
       layout.tsx              → Sidebar + auth guard
       page.tsx                → Overview (statistik dari Supabase)

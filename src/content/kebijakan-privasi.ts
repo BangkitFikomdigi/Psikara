@@ -9,7 +9,7 @@
 //     dan ubah DRAFT menjadi false.
 
 export const DRAFT = true;
-export const LAST_UPDATED = "27 Desember 2026";
+export const LAST_UPDATED = "1 Januari 2027";
 
 export type Block = { type: "p"; text: string } | { type: "ul"; items: string[] };
 export type Section = { title: string; blocks: Block[] };
@@ -60,7 +60,8 @@ export const privacy: Section[] = [
         "**Neon** untuk basis data (server di Singapura).",
         "**Vercel** untuk hosting aplikasi **[PERLU DICEK jika berpindah ke hosting kampus]**.",
         "**Upstash** untuk pembatasan jumlah pesan dan penyimpanan sementara daftar bacaan.",
-        "**Google** untuk fitur masuk dengan Google, dan **Google Gemini** untuk menjawab pesan di asisten AI. **Isi pesan yang kamu kirim ke asisten AI dikirim ke Google.** **[PERLU DICEK: pada paket gratis, Google kemungkinan dapat memakai isi pesan untuk meningkatkan produknya. Pastikan ketentuan terbarunya sebelum publikasi.]** Karena itu, jangan menulis data yang sangat pribadi, seperti nomor identitas, alamat lengkap, atau nama orang lain, di chat."
+        "**Gmail** untuk mengirim tautan masuk. Saat kamu meminta tautan masuk, alamat email dan tautan autentikasi sekali pakai diproses Google untuk pengiriman.",
+        "**Google** untuk fitur masuk dengan Google, **Gmail** untuk mengirim tautan masuk (alamat email dan tautan autentikasi sekali pakai diproses untuk pengiriman), dan **Google Gemini** untuk menjawab pesan di asisten AI. **Isi pesan yang kamu kirim ke asisten AI dikirim ke Google.** **[PERLU DICEK: pada paket gratis, Google kemungkinan dapat memakai isi pesan untuk meningkatkan produknya. Pastikan ketentuan terbarunya sebelum publikasi.]** Karena itu, jangan menulis data yang sangat pribadi, seperti nomor identitas, alamat lengkap, atau nama orang lain, di chat."
       ),
     ],
   },
