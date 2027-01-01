@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { Card } from "@/components/ui/card";
 import { Settings } from "lucide-react";
+import { PsychologistConsentToggle } from "@/components/settings/psychologist-consent";
 
 export default async function SettingsPage() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -30,6 +31,7 @@ export default async function SettingsPage() {
           </div>
         </div>
       </Card>
+      <PsychologistConsentToggle />
       <p className="text-xs text-ink-muted">
         Manajemen profil lengkap (ganti password, hapus akun) bisa ditambahkan
         di sini menggunakan Better Auth API (mis. auth.api.changePassword,

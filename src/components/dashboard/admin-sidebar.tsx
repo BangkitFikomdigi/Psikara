@@ -13,12 +13,16 @@ import {
   LogOut,
   ArrowLeft,
   Shield,
+  BookOpen,
+  ClipboardList,
 } from "lucide-react";
 
 const adminMenu = [
   { href: "/dashboard/admin", label: "Overview", icon: LayoutDashboard },
   { href: "/dashboard/admin/users", label: "Manage Users", icon: Users },
   { href: "/dashboard/admin/entries", label: "Mood Entries", icon: Activity },
+  { href: "/dashboard/admin/journals", label: "Journals", icon: BookOpen },
+  { href: "/dashboard/admin/screening", label: "Screening", icon: ClipboardList },
   { href: "/dashboard/admin/reports", label: "Reports", icon: TrendingUp },
 ];
 

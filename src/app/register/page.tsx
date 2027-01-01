@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
+import { GoogleButton, OrDivider, GOOGLE_LOGIN_ENABLED } from "@/components/auth/google-button";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -33,7 +34,12 @@ export default function RegisterPage() {
     setLoading(false);
 
     if (error) {
-      toast.error(error.message ?? "Gagal membuat akun.");
+      const sudahAda = error.message?.toLowerCase().includes("already exists");
+      toast.error(
+        sudahAda
+          ? "Email ini sudah terdaftar. Coba masuk, atau gunakan tombol Daftar dengan Google."
+          : error.message ?? "Gagal membuat akun."
+      );
       return;
     }
     // autoSignIn aktif di konfigurasi Better Auth, jadi user langsung
@@ -59,6 +65,13 @@ export default function RegisterPage() {
         <p className="mb-6 text-center text-sm text-ink-muted">
           Mulai jaga kesehatan mentalmu bersama {APP_NAME}.
         </p>
+
+        {GOOGLE_LOGIN_ENABLED && (
+          <>
+            <GoogleButton label="Daftar dengan Google" />
+            <OrDivider />
+          </>
+        )}
 
         <form onSubmit={handleRegister} className="space-y-4">
           <div>
@@ -110,7 +123,15 @@ export default function RegisterPage() {
           </Button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-ink-muted">
+        <p className="mt-5 text-center text-xs text-ink-muted">
+          Dengan melanjutkan, kamu menyetujui{" "}
+          <Link href="/kebijakan-privasi" className="font-medium text-primary hover:underline">
+            Kebijakan Privasi
+          </Link>{" "}
+          kami.
+        </p>
+
+        <p className="mt-4 text-center text-sm text-ink-muted">
           Sudah punya akun?{" "}
           <Link href="/login" className="font-semibold text-primary hover:underline">
             Masuk di sini

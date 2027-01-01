@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
+import { GoogleButton, OrDivider, GOOGLE_LOGIN_ENABLED } from "@/components/auth/google-button";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -27,9 +28,7 @@ export default function LoginPage() {
 
     if (error) {
       toast.error(
-        error.message === "Invalid email or password"
-          ? "Email atau password salah."
-          : error.message ?? "Gagal masuk."
+        "Email atau password salah. Kalau kamu dulu mendaftar lewat Google, gunakan tombol Lanjutkan dengan Google."
       );
       return;
     }
@@ -54,6 +53,13 @@ export default function LoginPage() {
         <p className="mb-6 text-center text-sm text-ink-muted">
           Masuk untuk melanjutkan perjalanan kesehatan mentalmu.
         </p>
+
+        {GOOGLE_LOGIN_ENABLED && (
+          <>
+            <GoogleButton label="Lanjutkan dengan Google" />
+            <OrDivider />
+          </>
+        )}
 
         <form onSubmit={handleLogin} className="space-y-4">
           <div>
@@ -91,7 +97,15 @@ export default function LoginPage() {
           </Button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-ink-muted">
+        <p className="mt-5 text-center text-xs text-ink-muted">
+          Dengan melanjutkan, kamu menyetujui{" "}
+          <Link href="/kebijakan-privasi" className="font-medium text-primary hover:underline">
+            Kebijakan Privasi
+          </Link>{" "}
+          kami.
+        </p>
+
+        <p className="mt-4 text-center text-sm text-ink-muted">
           Belum punya akun?{" "}
           <Link href="/register" className="font-semibold text-primary hover:underline">
             Daftar sekarang
