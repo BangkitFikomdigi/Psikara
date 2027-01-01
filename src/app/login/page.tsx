@@ -2,12 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import { toast } from "sonner";
 import Image from "next/image";
 import { APP_NAME } from "@/lib/brand";
-import { Lock, Mail } from "lucide-react";
+import { Mail, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,10 +14,8 @@ import { authClient } from "@/lib/auth-client";
 import { GoogleButton, OrDivider, GOOGLE_LOGIN_ENABLED } from "@/components/auth/google-button";
 
 export default function LoginPage() {
-  const router = useRouter();
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [usePassword, setUsePassword] = useState(false);
   const [sentToEmail, setSentToEmail] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -34,6 +31,7 @@ export default function LoginPage() {
     try {
       const { error } = await authClient.signIn.magicLink({
         email: email.trim(),
+        name: name.trim(),
         callbackURL: "/dashboard",
         errorCallbackURL: "/login?magicLinkError=1",
       });
@@ -44,33 +42,10 @@ export default function LoginPage() {
       }
 
       setSentToEmail(email.trim());
-      toast.success("Jika email terdaftar, tautan masuk sudah dikirim. Cek inbox atau folder spam.");
+      toast.success("Tautan email dikirim jika alamat bisa digunakan. Cek inbox atau folder spam.");
     } catch (error) {
       console.error("Gagal meminta tautan login:", error);
       toast.error("Tautan masuk gagal dikirim. Coba lagi beberapa saat.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function handlePasswordLogin(e: React.FormEvent) {
-    e.preventDefault();
-    setLoading(true);
-    try {
-      const { error } = await authClient.signIn.email({ email: email.trim(), password });
-      if (error) {
-        toast.error(
-          "Email atau password salah. Kalau kamu dulu mendaftar lewat Google, gunakan tombol Lanjutkan dengan Google."
-        );
-        return;
-      }
-
-      toast.success("Berhasil masuk! Mengarahkan ke dashboard...");
-      router.push("/dashboard");
-      router.refresh();
-    } catch (error) {
-      console.error("Gagal masuk dengan password:", error);
-      toast.error("Gagal masuk. Coba lagi beberapa saat.");
     } finally {
       setLoading(false);
     }
@@ -88,9 +63,9 @@ export default function LoginPage() {
           <Image src="/logo.png" alt={APP_NAME} width={28} height={28} className="h-7 w-7" />
           {APP_NAME}
         </Link>
-        <h1 className="mb-1 text-center text-xl font-bold text-ink">Selamat datang kembali</h1>
+        <h1 className="mb-1 text-center text-xl font-bold text-ink">Masuk atau buat akun</h1>
         <p className="mb-6 text-center text-sm text-ink-muted">
-          Masuk untuk melanjutkan perjalanan kesehatan mentalmu.
+          Masukkan nama dan email. Kami akan mengirim tautan untuk masuk atau membuat akun.
         </p>
 
         {GOOGLE_LOGIN_ENABLED && (
@@ -100,7 +75,25 @@ export default function LoginPage() {
           </>
         )}
 
-        <form onSubmit={usePassword ? handlePasswordLogin : handleLogin} className="space-y-4">
+        <form onSubmit={handleLogin} className="space-y-4">
+          <div>
+            <Label htmlFor="name">Nama Lengkap</Label>
+            <div className="relative">
+              <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+              <Input
+                id="name"
+                required
+                autoComplete="name"
+                placeholder="Nama kamu"
+                className="pl-9"
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setSentToEmail("");
+                }}
+              />
+            </div>
+          </div>
           <div>
             <Label htmlFor="email">Email</Label>
             <div className="relative">
@@ -120,50 +113,15 @@ export default function LoginPage() {
               />
             </div>
           </div>
-          {usePassword && (
-            <div>
-              <Label htmlFor="password">Password</Label>
-              <div className="relative">
-                <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
-                <Input
-                  id="password"
-                  type="password"
-                  required
-                  autoComplete="current-password"
-                  placeholder="••••••••"
-                  className="pl-9"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-              </div>
-            </div>
-          )}
           <Button type="submit" disabled={loading} className="w-full justify-center">
-            {loading
-              ? usePassword
-                ? "Memproses..."
-                : "Mengirim tautan..."
-              : usePassword
-                ? "Masuk"
-                : "Kirim tautan masuk"}
+            {loading ? "Mengirim tautan..." : "Kirim tautan masuk"}
           </Button>
         </form>
 
-        <button
-          type="button"
-          className="mt-4 w-full text-center text-sm font-semibold text-primary hover:underline"
-          onClick={() => {
-            setUsePassword((current) => !current);
-            setSentToEmail("");
-          }}
-        >
-          {usePassword ? "Gunakan tautan email saja" : "Atau masuk dengan password"}
-        </button>
-
         {sentToEmail && (
           <p role="status" className="mt-4 text-center text-sm text-ink-muted">
-            Jika email ini terdaftar, tautan masuk sudah dikirim ke {sentToEmail}. Cek inbox atau
-            folder spam.
+            Tautan dikirim ke {sentToEmail} jika alamat bisa digunakan. Klik tautan untuk masuk atau
+            membuat akun.
           </p>
         )}
 
@@ -176,7 +134,7 @@ export default function LoginPage() {
         </p>
 
         <p className="mt-4 text-center text-sm text-ink-muted">
-          Belum punya akun?{" "}
+          Mau daftar dengan formulir khusus?{" "}
           <Link href="/register" className="font-semibold text-primary hover:underline">
             Daftar sekarang
           </Link>

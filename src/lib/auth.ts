@@ -39,7 +39,7 @@ export const auth = betterAuth({
   plugins: [
     magicLink({
       expiresIn: 60 * 5,
-      disableSignUp: true,
+      disableSignUp: false,
       storeToken: "hashed",
       rateLimit: { window: 60, max: 3 },
       sendMagicLink: async ({ email, url }) => {
