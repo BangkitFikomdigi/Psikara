@@ -1,436 +1,269 @@
-"use client";
-
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { motion } from "motion/react";
 import Image from "next/image";
-import { buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { APP_NAME } from "@/lib/brand";
-import { useSession } from "@/lib/auth-client";
 import { MOODS } from "@/lib/moods";
-import { InteractiveAquarium } from "@/app/dashboard/interactive-aquarium";
-import {
-  Bot,
-  BookOpen,
-  ClipboardCheck,
-  Lock,
-  LineChart,
-  Smartphone,
-  HeartPulse,
-  ArrowRight,
-  UserPlus,
-  MousePointerClick,
-  Sparkles,
-  TrendingUp,
-  Phone,
-} from "lucide-react";
-
-const whyItems = [
-  { icon: Bot, title: "AI yang Empatik", desc: "Kawan Psikara siap mendengarkan ceritamu dan merespons dengan hangat, kapan pun kamu butuh.", from: "from-blue-500", to: "to-indigo-500", glow: "rgba(59,130,246,0.45)" },
-  { icon: LineChart, title: "Pantau Perkembangan", desc: "Lihat tren mood mingguan, streak, dan kalender mood dalam satu dashboard.", from: "from-emerald-500", to: "to-teal-500", glow: "rgba(16,185,129,0.45)" },
-  { icon: BookOpen, title: "Bacaan Pilihan", desc: "Kumpulan panduan dan artikel kesehatan mental dari sumber tepercaya.", from: "from-amber-500", to: "to-orange-500", glow: "rgba(245,158,11,0.45)" },
-  { icon: ClipboardCheck, title: "Screening Mandiri", desc: "Isi tes PHQ-9 (depresi) dan GAD-7 (kecemasan), lalu unduh hasilnya sebagai PDF.", from: "from-violet-500", to: "to-purple-500", glow: "rgba(139,92,246,0.45)" },
-  { icon: Lock, title: "Akun Pribadi", desc: "Diary, jurnal, dan riwayat percakapanmu tersimpan di akunmu sendiri dan tidak dibagikan ke pihak luar.", from: "from-rose-500", to: "to-pink-500", glow: "rgba(244,63,94,0.45)" },
-  { icon: Smartphone, title: "Akses Kapan Saja", desc: "Buka di ponsel, tablet, atau laptop, tanpa perlu memasang aplikasi.", from: "from-cyan-500", to: "to-sky-500", glow: "rgba(6,182,212,0.45)" },
-];
-
-// TODO: ganti nama & handle anggota 1 dan 2 dengan data asli.
-const team = [
-  { photo: "/team/Upin.jpeg", handle: "@nama.anggota1", name: "Nama Anggota 1", role: "Fullstack Developer", from: "from-blue-500", to: "to-indigo-500" },
-  { photo: "/team/ipin.jpeg", handle: "@nama.anggota2", name: "Nama Anggota 2", role: "UI/UX Designer", from: "from-emerald-500", to: "to-teal-500" },
-  { photo: "/team/apin.jpeg", handle: "@wawa.nwaa", name: "Nazwa Arifin", role: "Backend Developer", from: "from-amber-500", to: "to-orange-500" },
-  { photo: "/team/nana.jpeg", handle: "@rchldrgn", name: "Shulha Diyana", role: "Frontend Developer", from: "from-violet-500", to: "to-purple-500" },
-];
-
-const steps = [
-  { num: "1", icon: UserPlus, title: "Daftar atau Masuk", desc: "Buat akun gratis dengan email dan password." },
-  { num: "2", icon: MousePointerClick, title: "Pilih Fitur", desc: "Kawan Psikara, Diary Mood, Perpustakaan, atau Tes Screening." },
-  { num: "3", icon: Sparkles, title: "Mulai Gunakan", desc: "Ngobrol dengan AI, catat mood, baca artikel, atau ikuti tes." },
-  { num: "4", icon: TrendingUp, title: "Pantau Perkembangan", desc: "Lihat riwayat dan tren kesehatan mentalmu di dashboard." },
-];
+import { tests } from "@/lib/screening-data";
+import { articles, articleLink } from "@/lib/library-data";
+import { HeaderAccount, StartButton } from "@/components/landing/account-links";
+import { Fishbowl } from "@/components/landing/fishbowl";
+import { MoodDemo } from "@/components/landing/mood-demo";
+import { WeekDemo } from "@/components/landing/week-demo";
+import { QuestionDemo } from "@/components/landing/question-demo";
 
 const navLinks = [
-  { href: "#tentang", label: "Tentang" },
-  { href: "#kenapa", label: `Kenapa ${APP_NAME}` },
-  { href: "#cara", label: "Cara Penggunaan" },
-  { href: "#profil", label: "Tim" },
+  { href: "#diary", label: "Diary mood" },
+  { href: "#kawan", label: "Teman ngobrol" },
+  { href: "#tes", label: "Tes screening" },
+  { href: "#privasi", label: "Privasi" },
 ];
 
-// Contoh isi akuarium untuk ilustrasi: beberapa mood dari sedih ke bahagia.
-const demoMoodColors = [MOODS[3], MOODS[2], MOODS[2], MOODS[1], MOODS[1], MOODS[0], MOODS[1]].map((m) => m.color);
+const chat = [
+  { from: "kamu", text: "Besok presentasi dan aku takut banget salah ngomong." },
+  { from: "kawan", text: "Wajar kalau kamu tegang, apalagi ini penting buatmu. Bagian mana yang paling kamu khawatirkan?" },
+  { from: "kamu", text: "Takut nge-blank di depan kelas." },
+  { from: "kawan", text: "Kita siapkan pegangan kecil, ya. Coba tulis satu kalimat pembuka yang bisa kamu baca kalau tiba-tiba lupa." },
+];
+
+// Dicocokkan dengan kode: src/app/api/admin dan src/lib/ai/gemini.ts.
+// Kalau akses admin atau penyedia AI berubah, perbarui juga bagian ini.
+const privacy = [
+  { what: "Jurnal", who: "Tersimpan di akunmu dan tidak ditampilkan di halaman admin." },
+  { what: "Obrolan dengan AI", who: "Tersimpan di akunmu. Isinya dikirim ke Google Gemini untuk membuat balasan." },
+  { what: "Skor mood, stres, dan tidur", who: "Bisa dilihat admin Psikara dan terhubung ke akunmu." },
+];
+
+// Foto sementara: ilustrasi hewan. Ganti `photo` kalau foto asli sudah ada.
+const team: { photo: string; name: string; role: string; handle?: string }[] = [
+  { photo: "/team/kucing.svg", name: "Caesar Ryo Firza Suprapto", role: "Fullstack Developer" },
+  { photo: "/team/rubah.svg", name: "Annas Khoirul Amri", role: "UI/UX Designer" },
+  { photo: "/team/kelinci.svg", name: "Nazwa Arifin", role: "Backend Developer", handle: "@wawa.nwaa" },
+  { photo: "/team/panda.svg", name: "Shulha Diyana", role: "Frontend Developer", handle: "@rchldrgn" },
+];
+
+const fullBowl = [4, 3, 3, 2, 1, 2, 1, 0, 1].map((m, id) => ({ id, mood: MOODS[m] }));
+const shelf = ["adhd-02", "adhd-08", "adhd-10", "adhd-11"].flatMap((id) => articles.filter((a) => a.id === id));
+
+const wrap = "mx-auto w-full max-w-7xl px-5 sm:px-8";
+const h2 = "text-balance text-[clamp(2rem,4.6vw,3.75rem)] font-bold leading-[1.08] tracking-[-0.02em]";
 
 export default function LandingPage() {
-  const [scrolled, setScrolled] = useState(false);
-  // Sudah login: tombol Masuk/Daftar diganti "Buka Dashboard", karena proxy
-  // memang mengalihkan /login dan /register ke dashboard untuk pengguna yang sudah login.
-  const { data: session } = useSession();
-  const loggedIn = !!session;
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 40);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
   return (
     <>
-      {/* NAVBAR */}
-      <header
-        className={`sticky inset-x-0 z-50 transition-all duration-500 ease-out ${
-          scrolled ? "top-4 px-4" : "top-0 px-0"
-        }`}
-      >
-        <motion.nav
-          initial={{ y: -80, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ type: "spring", stiffness: 90, damping: 14, delay: 0.1 }}
-          className={`mx-auto border bg-white/90 backdrop-blur-md transition-all duration-500 ease-out ${
-            scrolled
-              ? "max-w-6xl rounded-full border-primary/10 shadow-softLg"
-              : "max-w-full rounded-none border-x-0 border-t-0 border-b-primary/10 shadow-none"
-          }`}
-        >
-          <div className="flex items-center justify-between gap-3 px-6 py-3.5">
-            <Link href="/" className="flex items-center gap-2 text-2xl font-extrabold text-primary">
-              <Image src="/logo.png" alt="" width={32} height={32} className="h-8 w-8" priority />
-              {APP_NAME}
-            </Link>
-
-            <ul className="hidden flex-1 items-center justify-center gap-8 md:flex">
-              {navLinks.map((l) => (
-                <li key={l.href}>
-                  <a href={l.href} className="text-sm font-medium text-ink transition-colors hover:text-primary">
-                    {l.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-
-            <div className="flex items-center gap-4 md:gap-6">
-              {loggedIn ? (
-                <Link href="/dashboard" className={buttonVariants({ size: "sm" })}>
-                  Buka Dashboard
-                </Link>
-              ) : (
-                <>
-                  <Link href="/login" className="text-sm font-medium text-ink transition-colors hover:text-primary">
-                    Masuk
-                  </Link>
-                  <Link href="/register" className={buttonVariants({ size: "sm" })}>
-                    Daftar
-                  </Link>
-                </>
-              )}
-            </div>
-          </div>
-        </motion.nav>
-      </header>
-
-      <main>
-        {/* HERO */}
-        <div className="relative overflow-hidden bg-white">
-          <div
-            className="pointer-events-none absolute inset-0 opacity-[0.35]"
-            style={{
-              backgroundImage:
-                "linear-gradient(to right, rgba(37,99,235,0.12) 1px, transparent 1px), linear-gradient(to bottom, rgba(37,99,235,0.12) 1px, transparent 1px)",
-              backgroundSize: "56px 56px",
-              maskImage: "radial-gradient(ellipse 80% 60% at 50% 0%, black 40%, transparent 100%)",
-              WebkitMaskImage: "radial-gradient(ellipse 80% 60% at 50% 0%, black 40%, transparent 100%)",
-            }}
-          />
-          <div className="pointer-events-none absolute left-1/2 top-24 h-[420px] w-[720px] max-w-full -translate-x-1/2 rounded-full bg-primary/10 blur-3xl" />
-
-          <motion.section
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-            className="relative mx-auto max-w-5xl px-6 py-16 text-center sm:py-20"
-          >
-            <h1
-              className="mx-auto mb-5 max-w-4xl text-balance font-extrabold leading-[1.15] tracking-tight text-ink"
-              style={{ fontSize: "clamp(2rem, 5.4vw, 3.75rem)" }}
-            >
-              Jaga <span className="text-gradient">Kesehatan Mentalmu</span> bersama{" "}
-              <span className="text-gradient">{APP_NAME}.</span>
-            </h1>
-            <p className="mx-auto mb-10 max-w-xl text-base text-ink-muted sm:text-lg">
-              Teman harian untuk mengenali perasaanmu: ngobrol dengan AI yang empatik, catat mood dan
-              jurnal, baca artikel psikologi, dan lakukan tes screening.
-            </p>
-
-            {/* Kartu contoh percakapan dengan Kawan Psikara */}
-            <motion.div
-              initial={{ opacity: 0, y: 24 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.2 }}
-              className="relative mx-auto max-w-2xl"
-            >
-              <div className="absolute -inset-1.5 rounded-[30px] bg-gradient-to-r from-primary via-secondary to-primary opacity-30 blur-xl" />
-              <div className="relative rounded-3xl border border-primary/10 bg-white/80 p-2 shadow-softLg backdrop-blur-xl">
-                <div className="rounded-2xl border border-primary/10 bg-white px-5 py-6 text-left sm:px-7 sm:py-7">
-                  <div className="mb-5 flex items-center gap-3">
-                    <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-secondary text-white shadow-md">
-                      <Bot className="h-5 w-5" />
-                      <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white bg-emerald-400" />
-                    </span>
-                    <div>
-                      <p className="text-sm font-bold text-ink">Kawan {APP_NAME}</p>
-                      <p className="flex items-center gap-1 text-xs font-medium text-emerald-600">
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 motion-safe:animate-pulse" />
-                        Siap mendengarkanmu
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="mb-4 max-w-[85%] rounded-2xl rounded-tl-sm bg-primary-bg px-4 py-3 text-sm text-ink">
-                    Hai, aku Kawan {APP_NAME}. Ada yang ingin kamu ceritakan hari ini? 💙
-                  </div>
-
-                  <Link
-                    href={loggedIn ? "/dashboard/ai" : "/register"}
-                    className="flex items-center gap-2 rounded-full border border-primary/15 bg-white px-2 py-2 shadow-sm transition-colors hover:border-primary/40 sm:gap-3 sm:px-3"
-                  >
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-bg text-primary">
-                      <Sparkles className="h-4 w-4" />
-                    </span>
-                    <span className="flex-1 truncate text-sm text-ink-muted sm:text-base">
-                      Ceritakan mood, stres, atau harimu&hellip;
-                    </span>
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-secondary text-white shadow-md">
-                      <ArrowRight className="h-4 w-4" />
-                      <span className="sr-only">{loggedIn ? "Buka Kawan Psikara" : "Daftar untuk mulai ngobrol"}</span>
-                    </span>
-                  </Link>
-                </div>
-              </div>
-            </motion.div>
-
-            <div className="mt-8 flex flex-wrap justify-center gap-4">
-              <Link href={loggedIn ? "/dashboard" : "/register"} className={buttonVariants({ size: "lg" })}>
-                {loggedIn ? "Buka Dashboard" : "Mulai Gratis"}
-              </Link>
-              <a href="#tentang" className={buttonVariants({ size: "lg", variant: "outline" })}>
-                Pelajari Lebih Lanjut
+      <div className="bg-[#c5e3f3] text-ink">
+        <header className={`${wrap} flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-4`}>
+          <Link href="/" className="flex items-center gap-2 text-2xl font-extrabold">
+            <Image src="/logo.png" alt="" width={36} height={36} className="h-9 w-9" priority />
+            {APP_NAME}
+          </Link>
+          <nav aria-label="Bagian halaman" className="hidden gap-7 lg:flex">
+            {navLinks.map((l) => (
+              <a key={l.href} href={l.href} className="rounded py-2 text-base font-medium underline-offset-4 hover:underline">
+                {l.label}
               </a>
-            </div>
-          </motion.section>
+            ))}
+          </nav>
+          <div className="flex items-center gap-4">
+            <HeaderAccount />
+          </div>
+        </header>
+      </div>
+
+      <main className="text-ink">
+        <div className="bg-[#c5e3f3]">
+        <section className={`${wrap} grid items-center gap-10 pb-14 pt-6 lg:min-h-[calc(100svh-5rem)] lg:grid-cols-[1fr_1.05fr] lg:gap-8 lg:pb-10 lg:pt-0`}>
+          <div>
+            <h1 className="text-balance text-[clamp(2.5rem,6.2vw,5.5rem)] font-extrabold leading-[1.02] tracking-[-0.03em]">
+              Isi akuarium dengan perasaanmu
+            </h1>
+            <p className="mt-5 max-w-[34ch] text-lg leading-relaxed sm:text-xl">
+              {APP_NAME} adalah diary mood gratis. Setiap perasaan yang kamu catat menjadi satu lapisan warna.
+            </p>
+            <StartButton className="mt-7" />
+          </div>
+          <MoodDemo />
+        </section>
         </div>
 
-        {/* TENTANG */}
-        <section id="tentang" className="mx-auto max-w-6xl scroll-mt-24 px-6 py-16">
-          <h2 className="mb-3 text-center text-3xl font-bold text-ink">Tentang {APP_NAME}</h2>
-          <p className="mx-auto mb-10 max-w-xl text-center text-ink-muted">
-            Platform kesehatan mental yang membantumu memahami dan menjaga perasaanmu dengan cara yang
-            mudah dan personal.
-          </p>
-          <div className="grid items-center gap-10 md:grid-cols-2">
-            <div className="space-y-4">
-              <h3 className="text-xl font-bold text-ink">Kesehatan Mental untuk Semua</h3>
-              <p className="leading-relaxed text-ink-muted">
-                Kami percaya setiap orang berhak punya alat sederhana untuk merasa lebih baik.{" "}
-                {APP_NAME} menggabungkan AI pendamping, diary mood, perpustakaan bacaan, dan tes screening
-                dalam satu tempat.
+        <section id="diary" className={`${wrap} scroll-mt-6 py-20 sm:py-28`}>
+          <div className="mb-12 max-w-3xl">
+            <h2 className={h2}>Lihat hari mana yang terasa berat</h2>
+            <p className="mt-5 max-w-[55ch] text-lg leading-relaxed text-ink/75">
+              Tambahkan catatan pada mood harianmu. Nanti kamu bisa membuka kembali apa yang terjadi hari itu.
+            </p>
+          </div>
+          <WeekDemo />
+        </section>
+
+        <section id="kawan" className="scroll-mt-0 bg-[#123a5c] py-20 text-white sm:py-28">
+          <div className={`${wrap} grid gap-12 lg:grid-cols-[5fr_7fr] lg:gap-20`}>
+            <div>
+              <h2 className={h2}>Cerita ke Kawan {APP_NAME}</h2>
+              <p className="mt-5 max-w-[42ch] text-lg leading-relaxed text-white/85">
+                Kawan {APP_NAME} adalah AI, bukan manusia. Ia menanggapi ceritamu dalam bahasa Indonesia dan tidak
+                memberi diagnosis.
               </p>
-              <p className="leading-relaxed text-ink-muted">
-                Setiap kali kamu mencatat mood, akuariummu terisi sedikit lebih penuh, dan warnanya
-                mengikuti perasaanmu. Dari situ kamu bisa melihat pola harimu.
-              </p>
-              <div className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
-                <Phone className="mt-0.5 h-4 w-4 shrink-0" />
-                <p>
-                  <strong>{APP_NAME} bukan pengganti profesional.</strong> Jika kamu dalam keadaan darurat,
-                  hubungi Layanan Sejiwa 119 ext. 8 atau psikolog dan psikiater terdekat.
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-col items-center justify-center gap-3 rounded-2xl bg-primary-bg py-10">
-              <InteractiveAquarium
-                totalMoods={demoMoodColors.length * 3}
-                lastMoodExpression="senang"
-                moodColors={demoMoodColors}
-                showHint={false}
+              <StartButton
+                to="/dashboard/ai"
+                label="Daftar untuk ngobrol"
+                className="mt-8 bg-white text-ink hover:bg-[#c5e3f3] focus-visible:ring-white focus-visible:ring-offset-[#123a5c]"
               />
-              <p className="text-sm text-ink-muted">Akuarium mood dari Diary Mood</p>
+            </div>
+            <figure>
+              <ol className="grid gap-4 text-lg leading-relaxed sm:text-xl">
+                {chat.map((c) => (
+                  <li
+                    key={c.text}
+                    className={
+                      c.from === "kamu"
+                        ? "ml-auto max-w-[85%] rounded-3xl rounded-br-md bg-[#c5e3f3] px-6 py-4 text-ink"
+                        : "mr-auto max-w-[88%] rounded-3xl rounded-bl-md bg-[#1f5480] px-6 py-4"
+                    }
+                  >
+                    <span className="sr-only">{c.from === "kamu" ? "Kamu: " : `Kawan ${APP_NAME}: `}</span>
+                    {c.text}
+                  </li>
+                ))}
+              </ol>
+              <figcaption className="mt-5 text-base text-white/75">Contoh percakapan. Balasan sebenarnya bisa berbeda.</figcaption>
+            </figure>
+          </div>
+        </section>
+
+        <section id="tes" className="scroll-mt-0 bg-[#e6f2f9] py-20 sm:py-28">
+          <div className={`${wrap} grid gap-12 lg:grid-cols-[7fr_5fr] lg:gap-20`}>
+            <div className="order-2 lg:order-1">
+              <QuestionDemo />
+            </div>
+            <div className="order-1 lg:order-2">
+              <h2 className={h2}>Cek gejala dengan dua tes singkat</h2>
+              <dl className="mt-8 grid gap-6 text-lg">
+                {[
+                  { test: tests.phq9, about: "gejala depresi" },
+                  { test: tests.gad7, about: "gejala kecemasan" },
+                ].map(({ test, about }) => (
+                  <div key={test.id}>
+                    <dt className="text-2xl font-bold">{test.title}</dt>
+                    <dd className="mt-1 text-ink/75">
+                      {test.questions.length} pertanyaan tentang {about}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="mt-8 max-w-[42ch] text-lg leading-relaxed text-ink/75">
+                Hasilnya bisa kamu unduh sebagai PDF, misalnya untuk dibawa ke psikolog. Tes ini bukan diagnosis.
+              </p>
             </div>
           </div>
         </section>
 
-        {/* KENAPA */}
-        <section
-          id="kenapa"
-          className="relative scroll-mt-24 overflow-hidden bg-gradient-to-br from-primary via-[#3fa9db] to-secondary py-20"
-        >
-          <div className="pointer-events-none absolute inset-0 opacity-30 blur-3xl">
-            <div className="absolute left-1/4 top-1/4 h-64 w-64 rounded-full bg-white/30" />
-            <div className="absolute bottom-1/4 right-1/4 h-64 w-64 rounded-full bg-white/20" />
-          </div>
-
-          <div className="relative mx-auto max-w-6xl px-6">
-            <div className="mb-14 text-center">
-              <h2 className="text-4xl font-extrabold text-white sm:text-5xl">Kenapa {APP_NAME}?</h2>
-              <p className="mx-auto mt-4 max-w-xl text-base text-white/90 sm:text-lg">
-                Enam alasan {APP_NAME} bisa jadi teman untuk kesehatan mentalmu.
-              </p>
-              <div className="mx-auto mt-5 h-1 w-16 rounded-full bg-white/60" />
-            </div>
-
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {whyItems.map((item, i) => (
-                <motion.div
-                  key={item.title}
-                  initial={{ opacity: 0, y: 24, scale: 0.95 }}
-                  whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                  viewport={{ once: true }}
-                  whileHover={{ y: -6 }}
-                  transition={{ type: "spring", damping: 18, stiffness: 120, delay: i * 0.1 }}
-                  style={{ ["--glow" as string]: item.glow }}
-                  className="group relative overflow-hidden rounded-2xl border border-white/40 bg-white/95 p-7 shadow-lg backdrop-blur-sm transition-shadow hover:border-white hover:shadow-[0_25px_50px_-12px_var(--glow)]"
+        <section id="bacaan" className={`${wrap} scroll-mt-6 py-20 sm:py-28`}>
+          <h2 className={`${h2} max-w-3xl`}>Baca {articles.length} panduan tentang ADHD</h2>
+          <p className="mt-5 max-w-[55ch] text-lg leading-relaxed text-ink/75">
+            Untuk remaja, orang dewasa, orang tua, dan guru. Semua panduan berbahasa Inggris. Ini empat di antaranya.
+          </p>
+          <ul className="mt-10 grid gap-1">
+            {shelf.map((a) => (
+              <li key={a.id}>
+                <a
+                  href={articleLink(a)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="grid gap-1 rounded-xl py-4 transition-colors hover:bg-[#e6f2f9] focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:-mx-5 sm:px-5 lg:grid-cols-[1fr_20rem] lg:items-baseline lg:gap-10"
                 >
-                  <div className={`absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r ${item.from} ${item.to} opacity-0 transition-opacity duration-300 group-hover:opacity-100`} />
-                  <div className={`relative mb-5 inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br ${item.from} ${item.to} text-white shadow-md transition-transform duration-300 ease-out group-hover:-rotate-6 group-hover:scale-110`}>
-                    <item.icon className="h-7 w-7" />
-                  </div>
-                  <h3 className="mb-2.5 text-lg font-bold text-ink">{item.title}</h3>
-                  <p className="text-sm leading-relaxed text-ink-muted">{item.desc}</p>
-                </motion.div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* CARA PENGGUNAAN */}
-        <section id="cara" className="relative mx-auto max-w-6xl scroll-mt-24 overflow-hidden px-6 py-20">
-          <div className="pointer-events-none absolute -top-10 left-1/2 h-72 w-72 -translate-x-1/2 rounded-full bg-primary/5 blur-3xl" />
-
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.5 }}
-            className="relative"
-          >
-            <h2 className="mb-3 text-center text-3xl font-bold text-ink sm:text-4xl">Cara Penggunaan</h2>
-            <p className="mx-auto mb-16 max-w-xl text-center text-ink-muted">
-              Empat langkah untuk mulai memakai {APP_NAME}.
-            </p>
-          </motion.div>
-
-          <ol className="relative grid gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-14">
-            {steps.map((s, i) => (
-              <motion.li
-                key={s.num}
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ type: "spring", damping: 18, stiffness: 120, delay: i * 0.12 }}
-                className="group relative flex flex-col items-center rounded-2xl border border-primary/10 bg-white px-5 py-8 text-center shadow-sm"
-              >
-                <span className="absolute left-4 top-4 text-xs font-bold text-primary/60">{s.num}</span>
-                <div className="relative mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-primary to-secondary text-white shadow-lg shadow-primary/30">
-                  <s.icon className="h-7 w-7" />
-                </div>
-                <h3 className="mb-2 font-bold text-ink">{s.title}</h3>
-                <p className="text-sm leading-relaxed text-ink-muted">{s.desc}</p>
-
-                {i < steps.length - 1 && (
-                  <div className="absolute -right-12 top-1/2 z-10 hidden -translate-y-1/2 lg:block" aria-hidden>
-                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-md ring-1 ring-primary/15">
-                      <ArrowRight className="h-6 w-6 text-primary" />
-                    </div>
-                  </div>
-                )}
-              </motion.li>
+                  <span lang="en" className="text-xl font-semibold leading-snug sm:text-2xl">{a.title}</span>
+                  <span lang="en" className="text-base text-ink/70">{a.author}</span>
+                  <span className="sr-only">(cari di Google, tab baru)</span>
+                </a>
+              </li>
             ))}
-          </ol>
+          </ul>
+          <p className="mt-4 text-base text-ink/70">Setiap judul membuka pencarian Google di tab baru.</p>
         </section>
 
-        {/* CTA */}
-        <section className="mx-auto max-w-6xl px-6 pb-16">
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ type: "spring", damping: 18, stiffness: 100 }}
-            className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary via-[#3fa9db] to-secondary px-8 py-14 text-center text-white shadow-softLg sm:py-16"
-          >
-            <div className="pointer-events-none absolute -left-16 -top-16 h-56 w-56 rounded-full bg-white/10 blur-2xl" />
-            <div className="pointer-events-none absolute -bottom-20 -right-10 h-64 w-64 rounded-full bg-white/10 blur-3xl" />
+        <section id="privasi" className="scroll-mt-0 bg-[#dcefd9] py-20 sm:py-28">
+          <div className={wrap}>
+            <h2 className={`${h2} max-w-3xl`}>Siapa yang bisa melihat catatanmu</h2>
+            <dl className="mt-12 grid gap-9">
+              {privacy.map((p) => (
+                <div key={p.what} className="grid gap-2 lg:grid-cols-[5fr_7fr] lg:gap-20">
+                  <dt className="text-xl font-bold sm:text-2xl">{p.what}</dt>
+                  <dd className="max-w-[48ch] text-lg leading-relaxed sm:text-xl">{p.who}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </section>
 
-            <div className="relative mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-white/15 backdrop-blur-sm">
-              <HeartPulse className="h-7 w-7 text-white" />
+        <section id="darurat" className={`${wrap} scroll-mt-6 py-20 sm:py-28`}>
+          <div className="grid items-end gap-8 lg:grid-cols-[7fr_5fr] lg:gap-20">
+            <div>
+              <h2 className="max-w-[24ch] text-balance text-2xl font-bold leading-snug sm:text-3xl">
+                Kalau kamu dalam bahaya atau ingin menyakiti diri, telepon sekarang
+              </h2>
+              <a
+                href="tel:119,8"
+                className="mt-4 inline-block whitespace-nowrap rounded-lg text-[clamp(3rem,10vw,8.5rem)] font-extrabold leading-none tracking-[-0.04em] text-[#b42335] underline-offset-8 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#b42335]"
+              >
+                119 ext. 8
+              </a>
             </div>
-            <h2 className="relative mb-2 text-3xl font-extrabold sm:text-4xl">
-              Siap Mulai Menjaga Kesehatan Mentalmu?
-            </h2>
-            <p className="relative mb-8 text-base opacity-90 sm:text-lg">
-              Daftarkan akunmu sekarang. Gratis dan mudah.
-            </p>
-            <Link
-              href={loggedIn ? "/dashboard" : "/register"}
-              className={cn(
-                buttonVariants({ size: "lg" }),
-                "group relative bg-white text-primary shadow-lg hover:bg-white hover:shadow-xl"
-              )}
-            >
-              {loggedIn ? "Buka Dashboard" : "Daftar Sekarang"}
-              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-            </Link>
-            {!loggedIn && (
-              <p className="relative mt-4 text-sm opacity-90">
-                Sudah punya akun?{" "}
-                <Link href="/login" className="font-semibold underline underline-offset-2">
-                  Masuk
-                </Link>
-              </p>
-            )}
-          </motion.div>
-        </section>
-
-        {/* TIM */}
-        <section id="profil" className="relative scroll-mt-24 overflow-hidden px-6 pb-20 pt-4">
-          <div className="pointer-events-none absolute left-1/2 top-0 h-64 w-[520px] max-w-full -translate-x-1/2 rounded-full bg-secondary/10 blur-3xl" />
-
-          <div className="relative mx-auto max-w-2xl text-center">
-            <h2 className="mb-3 text-3xl font-extrabold sm:text-4xl">
-              <span className="text-gradient">Tim Kami</span>
-            </h2>
-            <p className="text-ink-muted">
-              {APP_NAME} dibuat dengan sepenuh hati sebagai proyek mahasiswa Informatika.
+            <p className="max-w-[40ch] text-lg leading-relaxed text-ink/80 lg:pb-3">
+              Itu nomor Layanan Sejiwa. Kamu juga bisa menghubungi psikolog, psikiater, atau orang terdekat yang kamu
+              percaya. {APP_NAME} tidak menggantikan bantuan mereka.
             </p>
           </div>
+        </section>
 
-          <ul className="relative mx-auto mt-12 grid max-w-3xl grid-cols-2 gap-8 sm:grid-cols-4">
-            {team.map((member, i) => (
-              <motion.li
-                key={member.handle}
-                initial={{ opacity: 0, y: 16 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ type: "spring", damping: 16, stiffness: 130, delay: i * 0.08 }}
-                className="flex flex-col items-center text-center"
-              >
-                <div className={`relative mb-3 h-20 w-20 overflow-hidden rounded-full bg-gradient-to-br ${member.from} ${member.to} shadow-md ring-4 ring-white`}>
-                  <Image src={member.photo} alt={member.name} fill sizes="80px" className="object-cover" />
+        <section id="tim" className={`${wrap} scroll-mt-6 pb-20 sm:pb-28`}>
+          <h2 className={`${h2} max-w-3xl`}>Dibuat oleh empat mahasiswa Informatika</h2>
+          <ul className="mt-10 grid gap-x-10 gap-y-8 sm:grid-cols-2">
+            {team.map((m) => (
+              <li key={m.name} className="flex items-center gap-5">
+                <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-full bg-[#e6f2f9]">
+                  <Image src={m.photo} alt="" fill sizes="96px" className="object-cover" />
                 </div>
-                <p className="text-sm font-bold text-ink">{member.name}</p>
-                <p className="text-xs text-ink-muted">{member.role}</p>
-                <p className="mt-0.5 text-xs text-primary">{member.handle}</p>
-              </motion.li>
+                <div className="min-w-0">
+                <p className="text-lg font-bold leading-snug">{m.name}</p>
+                <p className="text-base text-ink/75">{m.role}</p>
+                {m.handle && <p className="break-words text-base text-ink/75">{m.handle}</p>}
+                </div>
+              </li>
             ))}
           </ul>
         </section>
+
+        <section className="overflow-hidden bg-[#c5e3f3]">
+          <div className={`${wrap} grid items-center gap-10 pt-16 lg:grid-cols-2 lg:pt-0`}>
+            <div className="lg:py-28">
+              <h2 className={h2}>Mulai dengan perasaan hari ini</h2>
+              <p className="mt-5 max-w-[38ch] text-lg leading-relaxed">
+                Daftar dengan nama, email, dan password. Setelah itu kamu bisa langsung mencatat mood pertamamu.
+              </p>
+              <StartButton className="mt-7" />
+            </div>
+            <Fishbowl
+              layers={fullBowl}
+              label="Akuarium yang hampir penuh dengan sembilan lapisan warna mood"
+              className="mx-auto -mb-[22%] block h-auto w-full max-w-[34rem] lg:-mb-[14%] lg:mt-12"
+            />
+          </div>
+        </section>
       </main>
 
-      <footer className="border-t border-primary-lighter bg-white py-8 text-center text-sm text-ink-muted">
-        <p>
-          {APP_NAME} &copy; 2026 · Informatika Angkatan 2024
-        </p>
-        <p className="mt-1 text-xs">
-          {APP_NAME} adalah alat bantu, bukan pengganti psikolog, psikiater, atau tenaga medis profesional.
-        </p>
+      <footer className="bg-[#123a5c] py-12 text-white">
+        <div className={`${wrap} flex flex-wrap justify-between gap-x-12 gap-y-6`}>
+          <div>
+            <p className="text-xl font-bold">{APP_NAME}</p>
+            <p className="mt-1 text-base text-white/80">&copy; 2026, Informatika Angkatan 2024</p>
+          </div>
+          <nav aria-label="Navigasi bawah" className="flex flex-wrap gap-x-7 gap-y-1">
+            {[...navLinks, { href: "#darurat", label: "Bantuan darurat" }, { href: "#tim", label: "Tim" }].map((l) => (
+              <a key={l.href} href={l.href} className="rounded py-2 text-base underline-offset-4 hover:underline">
+                {l.label}
+              </a>
+            ))}
+          </nav>
+        </div>
       </footer>
     </>
   );

@@ -2,3 +2,8 @@
 node_modules/
 .env.local
 next-env.d.ts
+
+# agent skills (install ulang lewat npx skills)
+.agents/skills/design-taste-frontend/
+.claude/skills/design-taste-frontend
+.taste-skill/
