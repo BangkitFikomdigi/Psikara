@@ -37,15 +37,6 @@ const config: Config = {
             fontFamily: {
         sans: ["Plus Jakarta Sans Variable", "Segoe UI", "system-ui", "-apple-system", "sans-serif"],
       },
-      keyframes: {
-        fadeUp: {
-          "0%": { opacity: "0", transform: "translateY(16px)" },
-          "100%": { opacity: "1", transform: "translateY(0)" },
-        },
-      },
-      animation: {
-        fadeUp: "fadeUp 0.5s ease forwards",
-      },
     },
   },
   plugins: [require("tailwindcss-animate")],

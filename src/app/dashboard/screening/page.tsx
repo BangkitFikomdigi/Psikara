@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "motion/react";
+import { motion } from "motion/react";
 import { toast } from "sonner";
 import { ClipboardCheck, ArrowLeft, Phone, Download, Loader2 } from "lucide-react";
 import { Card } from "@/components/ui/card";

@@ -84,8 +84,8 @@ export const moodEntries = pgTable("mood_entries", {
 // Jurnal teks sekarang independen dari input mood — masing-masing
 // punya tombol simpan sendiri di UI, jadi tidak lagi dipaksa terikat
 // ke satu mood_entries tertentu. (Bukan reuse tabel `journals` di
-// bawah, yang punya kolom title wajib dan dipakai fitur /api/journals
-// yang berbeda.)
+// bawah, yang punya kolom title wajib dan isinya hanya jurnal lama
+// yang masih dibaca halaman admin.)
 export const moodJournals = pgTable("mood_journals", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: text("user_id")
