@@ -24,12 +24,11 @@ const chat = [
   { from: "kawan", text: "Kita siapkan pegangan kecil, ya. Coba tulis satu kalimat pembuka yang bisa kamu baca kalau tiba-tiba lupa." },
 ];
 
-// Dicocokkan dengan kode: src/app/api/admin dan src/lib/ai/gemini.ts.
+// Dicocokkan dengan kode: src/app/api/admin, src/lib/consent.ts, dan src/lib/ai/gemini.ts.
 // Kalau akses admin atau penyedia AI berubah, perbarui juga bagian ini.
 const privacy = [
-  { what: "Jurnal", who: "Tersimpan di akunmu dan tidak ditampilkan di halaman admin." },
-  { what: "Obrolan dengan AI", who: "Tersimpan di akunmu. Isinya dikirim ke Google Gemini untuk membuat balasan." },
-  { what: "Skor mood, stres, dan tidur", who: "Bisa dilihat admin Psikara dan terhubung ke akunmu." },
+  { what: "Mood, jurnal, dan hasil tes", who: "Tersimpan di akunmu. Admin dan psikolog pengelola Psikara hanya bisa melihatnya, beserta nama dan emailmu, kalau kamu mengizinkan. Izin ini bisa kamu cabut kapan saja di Pengaturan." },
+  { what: "Obrolan dengan AI", who: "Tersimpan di akunmu. Isinya dikirim ke Google Gemini untuk membuat balasan, dan tidak ditampilkan di halaman admin." },
 ];
 
 // Foto sementara: ilustrasi hewan. Ganti `photo` kalau foto asli sudah ada.
@@ -237,7 +236,7 @@ export default function LandingPage() {
             <div className="lg:py-28">
               <h2 className={h2}>Mulai dengan perasaan hari ini</h2>
               <p className="mt-5 max-w-[38ch] text-lg leading-relaxed">
-                Daftar dengan nama, email, dan password. Setelah itu kamu bisa langsung mencatat mood pertamamu.
+                Cukup nama dan email, tanpa password. Kami kirim tautan masuk ke emailmu, lalu kamu bisa mencatat mood pertamamu.
               </p>
               <StartButton className="mt-7" />
             </div>

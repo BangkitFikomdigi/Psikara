@@ -1,474 +1,326 @@
 "use client";
 
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { toast } from "sonner";
-import { CalendarDays, ChevronLeft, ChevronRight, Pencil, Trash2, Check, X, ListChecks } from "lucide-react";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { MOODS, moodFromScore, type MoodKey } from "@/lib/moods";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-
-
-type Entry = {
-  id: string;
-  mood_score: number;
-  stress_score: number;
-  sleep_score: number;
-  note: string | null;
-  created_at: string;
-};
+import { Button, buttonVariants } from "@/components/ui/button";
+import { DayRecords, type JournalRecord, type MoodRecord } from "@/components/dashboard/day-records";
+import { MoodFace } from "@/components/landing/fishbowl";
+import { MOODS, moodFromScore, type Mood, type MoodKey } from "@/lib/moods";
+import { cn } from "@/lib/utils";
 
 const WEEK_DAYS = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 
-function MoodButton({ mood, selected, onClick }: { mood: (typeof MOODS)[number]; selected: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`flex flex-col items-center justify-center gap-1 rounded-xl border py-2.5 text-xs font-medium transition-colors ${
-        selected ? `${mood.ring} bg-primary-bg ${mood.text}` : "border-gray-200 bg-white text-ink-muted"
-      }`}
-    >
-      <span className="text-lg leading-none">{mood.emoji}</span>
-      {mood.label}
-    </button>
-  );
+/** `null` = masih dimuat, `"error"` = gagal dimuat. */
+type Loadable<T> = T[] | null | "error";
+
+async function getList<T>(url: string): Promise<T[] | "error"> {
+  try {
+    const res = await fetch(url);
+    const data = await res.json();
+    return res.ok && Array.isArray(data.entries) ? data.entries : "error";
+  } catch {
+    return "error";
+  }
 }
 
+/** Catatan satu bulan per tanggal, dari yang paling lama. */
+function byDay<T extends { created_at: string }>(list: T[], year: number, month: number) {
+  const days = new Map<number, T[]>();
+  [...list]
+    .sort((a, b) => a.created_at.localeCompare(b.created_at))
+    .forEach((r) => {
+      const d = new Date(r.created_at);
+      if (d.getFullYear() !== year || d.getMonth() !== month) return;
+      days.set(d.getDate(), [...(days.get(d.getDate()) ?? []), r]);
+    });
+  return days;
+}
+
+/** Mood terakhir mengisi kotak; mood sebelumnya di hari yang sama jadi garis tipis di dasar, supaya wajahnya tidak terpotong. */
+function fill(moods: Mood[]) {
+  const latest = moods[moods.length - 1];
+  const older = moods.slice(0, -1).slice(-3);
+  const stops = older.map((m, i) => `${m.color} ${i * 4}px ${(i + 1) * 4}px`);
+  return { background: `linear-gradient(to top, ${[...stops, `${latest.color} ${older.length * 4}px`, latest.color].join(", ")})` };
+}
+
+const arrow =
+  "grid h-11 w-11 place-items-center rounded-full bg-white text-ink hover:bg-ink hover:text-white disabled:pointer-events-none disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
+
 export default function CalendarPage() {
-  const [entries, setEntries] = useState<Entry[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  // Bulan yang sedang ditampilkan di kalender.
-  const [viewDate, setViewDate] = useState(() => new Date());
-  // Tanggal yang diklik user untuk memfilter daftar jurnal di bawah kalender.
-  const [selectedDay, setSelectedDay] = useState<number | null>(null);
-  // Mode "Semua Riwayat" menampilkan seluruh jurnal yang pernah diinput, lintas bulan.
-  const [showAll, setShowAll] = useState(false);
-
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editSelected, setEditSelected] = useState<MoodKey | null>(null);
-  const [editNote, setEditNote] = useState("");
-  const [editSaving, setEditSaving] = useState(false);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-
-  async function loadEntries() {
-    setLoading(true);
-    try {
-      const res = await fetch("/api/diary");
-      const data = await res.json();
-      if (res.ok) {
-        setEntries(data.entries ?? []);
-      } else {
-        toast.error(data.error ?? "Gagal memuat data kalender");
-      }
-    } catch {
-      toast.error("Gagal terhubung ke server");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    loadEntries();
-  }, []);
-
-  function startEdit(entry: Entry) {
-    setConfirmDeleteId(null);
-    setEditingId(entry.id);
-    setEditSelected(moodFromScore(entry.mood_score).key);
-    setEditNote(entry.note ?? "");
-  }
-
-  function cancelEdit() {
-    setEditingId(null);
-    setEditSelected(null);
-    setEditNote("");
-  }
-
-  async function saveEdit(id: string) {
-    if (!editSelected) {
-      toast.error("Pilih dulu perasaannya ya 🙂");
-      return;
-    }
-    setEditSaving(true);
-    const mood = MOODS.find((m) => m.key === editSelected)!;
-    const res = await fetch(`/api/diary/${id}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mood_score: mood.score, note: editNote }),
-    });
-    const data = await res.json();
-    setEditSaving(false);
-
-    if (!res.ok) {
-      toast.error(data.error ?? "Gagal memperbarui catatan");
-      return;
-    }
-    toast.success("Catatan berhasil diperbarui");
-    cancelEdit();
-    loadEntries();
-  }
-
-  async function handleDelete(id: string) {
-    setDeletingId(id);
-    const res = await fetch(`/api/diary/${id}`, { method: "DELETE" });
-    const data = await res.json().catch(() => ({}));
-    setDeletingId(null);
-    setConfirmDeleteId(null);
-
-    if (!res.ok) {
-      toast.error(data.error ?? "Gagal menghapus catatan");
-      return;
-    }
-    toast.success("Catatan dihapus");
-    if (editingId === id) cancelEdit();
-    loadEntries();
-  }
-
-  // ================= DATA KALENDER =================
-  const year = viewDate.getFullYear();
-  const month = viewDate.getMonth();
-  const today = new Date();
-  const todayDate = today.getDate();
-  const isViewingCurrentMonth = year === today.getFullYear() && month === today.getMonth();
-
-  const firstDayOfWeek = new Date(year, month, 1).getDay();
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const monthLabel = viewDate.toLocaleDateString("id-ID", { month: "long", year: "numeric" });
-  const calendarCells: (number | null)[] = [
-    ...Array(firstDayOfWeek).fill(null),
-    ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
-  ];
-
-  // Warna mood per tanggal di bulan yang sedang dilihat, diurutkan lama -> baru per hari,
-  // supaya kalau ada beberapa mood di hari yang sama, warnanya ikut menumpuk (bukan hanya warna terakhir).
-  const moodColorsByDay: Record<number, string[]> = {};
-  entries
-    .filter((e) => {
-      const d = new Date(e.created_at);
-      return d.getFullYear() === year && d.getMonth() === month;
-    })
-    .slice()
-    .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
-    .forEach((e) => {
-      const day = new Date(e.created_at).getDate();
-      const color = moodFromScore(e.mood_score ?? 5).color;
-      (moodColorsByDay[day] ??= []).push(color);
-    });
-
-  function buildDayStackStyle(colors?: string[]): CSSProperties | undefined {
-    if (!colors || colors.length === 0) return undefined;
-    if (colors.length === 1) return { backgroundColor: colors[0] };
-    const step = 100 / colors.length;
-    const stops = colors.map((c, i) => `${c} ${i * step}%, ${c} ${(i + 1) * step}%`).join(", ");
-    return { backgroundImage: `linear-gradient(to top, ${stops})` };
-  }
-
-  function goPrevMonth() {
-    setSelectedDay(null);
-    setShowAll(false);
-    setViewDate((d) => new Date(d.getFullYear(), d.getMonth() - 1, 1));
-  }
-  function goNextMonth() {
-    setSelectedDay(null);
-    setShowAll(false);
-    setViewDate((d) => new Date(d.getFullYear(), d.getMonth() + 1, 1));
-  }
-  function goToday() {
+  const [moods, setMoods] = useState<Loadable<MoodRecord>>(null);
+  const [journals, setJournals] = useState<Loadable<JournalRecord>>(null);
+  const [view, setView] = useState(() => {
     const now = new Date();
-    setViewDate(now);
-    setSelectedDay(now.getDate());
-    setShowAll(false);
+    return { year: now.getFullYear(), month: now.getMonth() };
+  });
+  // null = panel menampilkan seluruh bulan
+  const [selected, setSelected] = useState<number | null>(() => new Date().getDate());
+  const [onlyMood, setOnlyMood] = useState<MoodKey | null>(null);
+  // Satu tanggal saja yang bisa dicapai dengan Tab; sisanya dengan tombol panah.
+  const [tabDay, setTabDay] = useState(() => new Date().getDate());
+
+  const grid = useRef<HTMLOListElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+
+  const load = useCallback(() => {
+    getList<MoodRecord>("/api/diary").then(setMoods);
+    getList<JournalRecord>("/api/diary/journal").then(setJournals);
+  }, []);
+  useEffect(load, [load]);
+
+  const { year, month } = view;
+  const now = new Date();
+  const isThisMonth = year === now.getFullYear() && month === now.getMonth();
+  const lastDay = new Date(year, month + 1, 0).getDate();
+  const lastOpenDay = isThisMonth ? now.getDate() : lastDay;
+  const monthName = new Date(year, month, 1).toLocaleDateString("id-ID", { month: "long", year: "numeric" });
+  const dateName = (day: number) => new Date(year, month, day).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long" });
+
+  const loading = moods === null || journals === null;
+  const failed = moods === "error" || journals === "error";
+  const moodList = useMemo(() => (Array.isArray(moods) ? moods : []), [moods]);
+  const journalList = useMemo(() => (Array.isArray(journals) ? journals : []), [journals]);
+  const moodDays = useMemo(() => byDay(moodList, year, month), [moodList, year, month]);
+  const journalDays = useMemo(() => byDay(journalList, year, month), [journalList, year, month]);
+
+  const monthStart = new Date(year, month, 1);
+  const hasOlder = [...moodList, ...journalList].some((r) => new Date(r.created_at) < monthStart);
+
+  const counts = MOODS.map((m) => ({
+    mood: m,
+    count: [...moodDays.values()].flat().filter((r) => moodFromScore(r.mood_score).key === m.key).length,
+  }));
+  const total = counts.reduce((sum, c) => sum + c.count, 0);
+  const most = Math.max(...counts.map((c) => c.count));
+  const top = counts.filter((c) => c.count === most);
+  const journalTotal = [...journalDays.values()].flat().length;
+  const recordedDays = [...new Set([...moodDays.keys(), ...journalDays.keys()])].sort((a, b) => b - a);
+
+  const hasMood = (day: number, key: MoodKey) => (moodDays.get(day) ?? []).some((r) => moodFromScore(r.mood_score).key === key);
+  const listedDays = onlyMood ? recordedDays.filter((day) => hasMood(day, onlyMood)) : recordedDays;
+
+  const summary = loading
+    ? "Memuat catatanmu..."
+    : failed
+      ? "Sebagian catatan gagal dimuat."
+      : !recordedDays.length
+        ? "Belum ada catatan di bulan ini."
+        : `${[total && `${total} catatan mood`, journalTotal && `${journalTotal} jurnal`].filter(Boolean).join(" dan ")}.` +
+          (total > 0 && top.length === 1 ? ` Paling sering ${top[0].mood.label.toLowerCase()}.` : "");
+
+  function goTo(y: number, m: number, day: number | null) {
+    const d = new Date(y, m, 1);
+    setView({ year: d.getFullYear(), month: d.getMonth() });
+    setSelected(day);
+    setTabDay(day ?? 1);
+    setOnlyMood(null);
   }
-  function handleDayClick(day: number) {
-    setShowAll(false);
-    setSelectedDay((prev) => (prev === day ? null : day));
+
+  function choose(day: number) {
+    setSelected(day);
+    setTabDay(day);
+    // Di layar sempit panel ada di bawah kalender, jadi pastikan isinya terlihat.
+    if (window.matchMedia("(max-width: 1279px)").matches)
+      requestAnimationFrame(() => panel.current?.scrollIntoView({ block: "nearest" }));
   }
 
-  // ================= DAFTAR JURNAL YANG DITAMPILKAN =================
-  const sortedEntries = useMemo(
-    () => entries.slice().sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()),
-    [entries]
-  );
-
-  const filteredEntries = useMemo(() => {
-    if (showAll) return sortedEntries;
-    return sortedEntries.filter((e) => {
-      const d = new Date(e.created_at);
-      if (d.getFullYear() !== year || d.getMonth() !== month) return false;
-      if (selectedDay != null) return d.getDate() === selectedDay;
-      return true;
-    });
-  }, [sortedEntries, showAll, year, month, selectedDay]);
-
-  const listTitle = showAll
-    ? "Semua Jurnal Yang Pernah Diinput"
-    : selectedDay
-    ? `Jurnal · ${selectedDay} ${monthLabel}`
-    : `Jurnal · ${monthLabel}`;
+  function onKeyDown(e: KeyboardEvent) {
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const next = tabDay + step;
+    if (next < 1 || next > lastOpenDay) return;
+    setTabDay(next);
+    grid.current?.querySelector<HTMLButtonElement>(`[data-day="${next}"]`)?.focus();
+  }
 
   return (
-    <div className="flex h-full min-h-[calc(100dvh-6rem)] flex-col gap-6 lg:min-h-[calc(100dvh-4rem)]">
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold text-ink">
-          <CalendarDays className="h-6 w-6 text-primary" /> Kalender Mood
-        </h1>
-        <p className="text-sm text-ink-muted">
-          Lihat seluruh jurnal yang sudah kamu tulis langsung dari kalender ini. Untuk isi mood baru, buka halaman{" "}
-          <span className="font-semibold text-primary">Diary Mood</span>.
-        </p>
-      </div>
-
-      <div className="grid flex-1 items-stretch gap-4 lg:grid-cols-5">
-        {/* ================= KALENDER ================= */}
-        <Card className="flex h-full flex-col border-none p-5 shadow-sm sm:p-8 lg:col-span-3">
-          <div className="mb-6 flex items-center justify-between">
-            <button
-              type="button"
-              onClick={goPrevMonth}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-primary-bg hover:text-primary"
-              aria-label="Bulan sebelumnya"
-            >
-              <ChevronLeft className="h-4 w-4" />
+    <div className="mx-auto grid max-w-6xl grid-cols-1 items-start gap-5 text-ink xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <section aria-labelledby="bulan" className="rounded-xl bg-[#c5e3f3] p-3 sm:p-6 xl:sticky xl:top-8">
+        <div className="flex items-center justify-between gap-3 px-1 sm:px-0">
+          <h1 id="bulan" aria-live="polite" className="min-w-0 text-[1.625rem] font-extrabold leading-tight tracking-[-0.02em] sm:text-4xl">
+            <span className="sr-only">Kalender mood, </span>
+            {monthName}
+          </h1>
+          <div className="flex shrink-0 items-center gap-2">
+            <button type="button" aria-label="Bulan sebelumnya" disabled={!hasOlder} onClick={() => goTo(year, month - 1, null)} className={arrow}>
+              <ChevronLeft className="h-5 w-5" aria-hidden />
             </button>
-
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold capitalize text-ink">{monthLabel}</span>
-              {!isViewingCurrentMonth && (
-                <button
-                  type="button"
-                  onClick={goToday}
-                  className="rounded-full border border-primary-light px-2.5 py-0.5 text-[11px] font-medium text-primary hover:bg-primary-bg"
-                >
-                  Hari ini
-                </button>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={goNextMonth}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-primary-bg hover:text-primary"
-              aria-label="Bulan berikutnya"
-            >
-              <ChevronRight className="h-4 w-4" />
+            <button type="button" aria-label="Bulan berikutnya" disabled={isThisMonth} onClick={() => goTo(year, month + 1, null)} className={arrow}>
+              <ChevronRight className="h-5 w-5" aria-hidden />
             </button>
           </div>
-
-          <div className="flex flex-1 flex-col justify-center">
-          <div className="grid grid-cols-7 gap-y-4 text-center text-xs font-medium text-ink-muted sm:gap-y-6">
-            {WEEK_DAYS.map((d) => (
-              <div key={d} className="sm:text-sm">{d}</div>
-            ))}
-            {calendarCells.map((day, idx) => {
-              const dayColors = day ? moodColorsByDay[day] : undefined;
-              const hasMood = !!dayColors?.length;
-              const isToday = isViewingCurrentMonth && day === todayDate;
-              const isSelected = day != null && selectedDay === day && !showAll;
-              return (
-                <button
-                  type="button"
-                  key={idx}
-                  disabled={!day}
-                  onClick={() => day && handleDayClick(day)}
-                  className={`mx-auto flex h-10 w-10 items-center justify-center rounded-full text-sm transition-all sm:h-14 sm:w-14 sm:text-base ${
-                    hasMood
-                      ? "font-bold text-white"
-                      : isToday
-                      ? "bg-primary font-bold text-white"
-                      : day
-                      ? "text-ink-muted hover:bg-primary-bg"
-                      : "cursor-default"
-                  } ${isToday && hasMood ? "ring-2 ring-primary ring-offset-1" : ""} ${
-                    isSelected ? "ring-2 ring-secondary ring-offset-1" : ""
-                  }`}
-                  style={{
-                    ...buildDayStackStyle(dayColors),
-                    ...(hasMood ? { textShadow: "0 1px 2px rgba(0,0,0,0.35)" } : {}),
-                  }}
-                  title={hasMood ? `${dayColors!.length} mood tercatat` : undefined}
-                >
-                  {day ?? ""}
-                </button>
-              );
-            })}
-          </div>
-          </div>
-
-          {/* Legenda warna mood */}
-          <div className="mt-6 flex flex-wrap justify-center gap-2 border-t border-gray-100 pt-6">
-            {MOODS.slice().reverse().map((m) => (
-              <span
-                key={m.key}
-                className="inline-flex items-center gap-1.5 rounded-full border border-gray-100 bg-white px-2.5 py-1 text-[11px] font-medium text-ink-muted shadow-sm"
-              >
-                <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: m.color }} />
-                {m.label}
-              </span>
-            ))}
-          </div>
-        </Card>
-
-        {/* ================= DAFTAR JURNAL ================= */}
-        <div className="flex h-full flex-col lg:col-span-2">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="flex items-center gap-2 text-lg font-bold text-ink sm:text-xl">
-              <ListChecks className="h-5 w-5 text-primary" /> {listTitle}
-            </h3>
-            <div className="flex gap-2">
-              {(selectedDay != null || showAll) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedDay(null);
-                    setShowAll(false);
-                  }}
-                  className="text-sm font-semibold text-primary hover:underline"
-                >
-                  Kembali ke bulan ini
-                </button>
-              )}
-              {!showAll && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowAll(true);
-                    setSelectedDay(null);
-                  }}
-                  className="text-sm font-semibold text-primary hover:underline"
-                >
-                  Lihat semua jurnal
-                </button>
-              )}
-            </div>
-          </div>
-
-          <Card className="flex flex-1 flex-col overflow-y-auto border-none p-5 shadow-sm sm:p-6">
-            {loading ? (
-              <div className="flex flex-1 items-center justify-center">
-                <p className="text-sm text-ink-muted">Memuat jurnal...</p>
-              </div>
-            ) : filteredEntries.length === 0 ? (
-              <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-primary-lighter bg-primary-bg/40 px-6 py-10 text-center">
-                <p className="text-base font-semibold text-ink">Belum ada jurnal</p>
-                <p className="max-w-xs text-sm text-ink-muted">
-                  {showAll || selectedDay != null
-                    ? "Tidak ada catatan mood pada rentang ini."
-                    : "Catatan moodmu akan muncul di sini setelah kamu menyimpan perasaanmu."}
-                </p>
-              </div>
-            ) : (
-              <div className="divide-y divide-gray-100">
-                {filteredEntries.map((e) => {
-                  const mood = moodFromScore(e.mood_score);
-                  const date = new Date(e.created_at);
-                  const isEditing = editingId === e.id;
-                  const isConfirmingDelete = confirmDeleteId === e.id;
-                  const isDeleting = deletingId === e.id;
-
-                  if (isEditing) {
-                    return (
-                      <div key={e.id} className="py-3 first:pt-0 last:pb-0">
-                        <div className="mb-3 grid grid-cols-5 gap-1.5">
-                          {MOODS.map((m) => (
-                            <MoodButton
-                              key={m.key}
-                              mood={m}
-                              selected={editSelected === m.key}
-                              onClick={() => setEditSelected(m.key)}
-                            />
-                          ))}
-                        </div>
-                        <Textarea
-                          value={editNote}
-                          onChange={(ev) => setEditNote(ev.target.value)}
-                        placeholder="Ceritakan hal yang terjadi hari ini..."
-                        className="mb-3"
-                      />
-                      <div className="flex justify-end gap-2">
-                        <Button variant="outline" size="sm" onClick={cancelEdit} disabled={editSaving} className="rounded-full">
-                          <X className="mr-1 h-3.5 w-3.5" /> Batal
-                        </Button>
-                        <Button
-                          size="sm"
-                          onClick={() => saveEdit(e.id)}
-                          disabled={editSaving}
-                          className="rounded-full bg-gradient-to-r from-primary to-secondary text-white"
-                        >
-                          <Check className="mr-1 h-3.5 w-3.5" /> {editSaving ? "Menyimpan..." : "Simpan"}
-                        </Button>
-                      </div>
-                    </div>
-                  );
-                }
-
-                return (
-                  <div key={e.id} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
-                    <span
-                      className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-base"
-                      style={{ backgroundColor: `${mood.color}22` }}
-                    >
-                      {mood.emoji}
-                    </span>
-                    <div className="flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className={`text-sm font-semibold ${mood.text}`}>{mood.label}</span>
-                        <span className="text-xs text-ink-muted">
-                          {date.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}
-                          {" · "}
-                          {date.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}
-                        </span>
-                      </div>
-                      {e.note && <p className="mt-1 text-sm text-ink-muted">{e.note}</p>}
-
-                      {isConfirmingDelete ? (
-                        <div className="mt-2 flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
-                          <span className="flex-1">Hapus catatan ini?</span>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteId(null)}
-                            disabled={isDeleting}
-                            className="rounded-full px-2 py-1 font-medium text-ink-muted hover:bg-white"
-                          >
-                            Batal
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(e.id)}
-                            disabled={isDeleting}
-                            className="rounded-full bg-red-600 px-2.5 py-1 font-semibold text-white hover:bg-red-700"
-                          >
-                            {isDeleting ? "Menghapus..." : "Ya, hapus"}
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="mt-1.5 flex gap-3">
-                          <button
-                            type="button"
-                            onClick={() => startEdit(e)}
-                            className="flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-primary"
-                          >
-                            <Pencil className="h-3.5 w-3.5" /> Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteId(e.id)}
-                            className="flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-red-600"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" /> Hapus
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </Card>
         </div>
+        <p className="mt-1 px-1 text-base leading-relaxed sm:px-0">{summary}</p>
+        {!isThisMonth && (
+          <button
+            type="button"
+            onClick={() => goTo(now.getFullYear(), now.getMonth(), now.getDate())}
+            className="min-h-11 rounded px-1 text-base font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink sm:px-0"
+          >
+            Kembali ke hari ini
+          </button>
+        )}
+
+        <div className="mt-5 grid grid-cols-7 gap-1 text-center text-sm font-medium sm:gap-2" aria-hidden>
+          {WEEK_DAYS.map((d) => (
+            <span key={d}>{d}</span>
+          ))}
+        </div>
+        <ol ref={grid} onKeyDown={onKeyDown} aria-busy={loading} className="mt-2 grid grid-cols-7 gap-1 sm:gap-2">
+          {Array.from({ length: lastDay }, (_, i) => i + 1).map((day) => {
+            const dayMoods = (moodDays.get(day) ?? []).map((r) => moodFromScore(r.mood_score));
+            const latest = dayMoods[dayMoods.length - 1];
+            const hasJournal = journalDays.has(day);
+            const isToday = isThisMonth && day === now.getDate();
+            const dimmed = onlyMood !== null && !hasMood(day, onlyMood);
+            return (
+              <li key={day} style={day === 1 ? { gridColumnStart: monthStart.getDay() + 1 } : undefined}>
+                <button
+                  type="button"
+                  data-day={day}
+                  disabled={day > lastOpenDay}
+                  tabIndex={day === tabDay ? 0 : -1}
+                  aria-pressed={selected === day}
+                  aria-current={isToday ? "date" : undefined}
+                  aria-label={`${dateName(day)}: ${dayMoods.length ? dayMoods.map((m) => m.label).join(", ") : "belum ada mood"}${hasJournal ? ", ada jurnal" : ""}`}
+                  onClick={() => choose(day)}
+                  style={latest ? fill(dayMoods) : undefined}
+                  className={cn(
+                    "relative flex h-16 w-full flex-col items-center justify-between rounded-lg px-1 pb-2.5 pt-0.5 text-black transition-opacity sm:h-20 sm:items-start sm:px-2 sm:pb-3 sm:pt-1.5",
+                    "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                    "aria-pressed:outline aria-pressed:outline-[3px] aria-pressed:outline-offset-1 aria-pressed:outline-ink",
+                    !latest && (day > lastOpenDay ? "text-ink/50" : "bg-white/60 hover:bg-white"),
+                    dimmed && "opacity-25"
+                  )}
+                >
+                  <span className={cn("grid h-6 min-w-6 place-items-center rounded-full text-sm font-bold sm:text-base", isToday && "bg-ink px-1 text-white sm:text-sm")}>{day}</span>
+                  {latest && <MoodFace score={latest.score} className="h-7 w-7 sm:h-9 sm:w-9 sm:self-end" />}
+                  {hasJournal && <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-black min-[360px]:right-1 min-[360px]:top-1 sm:right-2 sm:top-2.5 sm:h-2 sm:w-2" />}
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+
+        {/* Legenda sekaligus penyaring: pilih satu mood untuk melihat kapan saja muncul. */}
+        <div role="group" aria-label="Sorot satu mood" className="mt-5 flex flex-wrap gap-1.5 empty:hidden">
+          {total > 0 && counts.map(({ mood, count }) => (
+            <button
+              key={mood.key}
+              type="button"
+              disabled={!count}
+              aria-pressed={onlyMood === mood.key}
+              onClick={() => {
+                setOnlyMood(onlyMood === mood.key ? null : mood.key);
+                setSelected(null);
+              }}
+              className="flex min-h-11 items-center gap-2 rounded-full bg-white/60 px-3 text-sm font-medium hover:bg-white aria-pressed:bg-ink aria-pressed:text-white disabled:pointer-events-none disabled:bg-transparent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            >
+              <span className="h-3.5 w-3.5 rounded-full" style={{ backgroundColor: mood.color }} />
+              {mood.label} <b>{count}</b>
+            </button>
+          ))}
+          {journalTotal > 0 && (
+            <span className="flex min-h-11 items-center gap-2 px-3 text-sm font-medium">
+              <span className="h-2 w-2 rounded-full bg-black" /> Ada jurnal
+            </span>
+          )}
+        </div>
+      </section>
+
+      <div ref={panel} className="scroll-mb-24 lg:scroll-mb-8">
+        <Card className="p-4 sm:p-6">
+          <div className="flex items-start justify-between gap-3">
+            <h2 aria-live="polite" className="text-xl font-bold leading-snug">
+              {selected !== null ? dateName(selected) : onlyMood ? `Hari dengan mood ${MOODS.find((m) => m.key === onlyMood)!.label.toLowerCase()}` : "Catatan bulan ini"}
+            </h2>
+            {selected !== null && recordedDays.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setSelected(null)}
+                className="-mr-2 -mt-2 min-h-11 shrink-0 rounded-lg px-2 text-sm font-semibold text-primary hover:bg-primary-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+              >
+                Lihat sebulan
+              </button>
+            )}
+          </div>
+
+          <div className="mt-4">
+            {failed && (
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-red-50 p-3">
+                <p>{moods === "error" && journals === "error" ? "Mood dan jurnal" : moods === "error" ? "Mood" : "Jurnal"} gagal dimuat.</p>
+                <Button
+                  variant="outline"
+                  className="min-h-11"
+                  onClick={() => {
+                    setMoods(null);
+                    setJournals(null);
+                    load();
+                  }}
+                >
+                  Muat ulang
+                </Button>
+              </div>
+            )}
+            {loading ? (
+              <p className="text-ink/70">Memuat catatan...</p>
+            ) : selected === null ? (
+              recordedDays.length ? (
+                <ul className="-mx-2">
+                  {listedDays.map((day) => {
+                    const dayMoods = moodDays.get(day) ?? [];
+                    return (
+                      <li key={day}>
+                        <button
+                          type="button"
+                          onClick={() => choose(day)}
+                          className="flex min-h-14 w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-primary-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                        >
+                          <span className="w-8 shrink-0 text-right text-lg font-bold tabular-nums">{day}</span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block font-semibold">{dayMoods.map((r) => moodFromScore(r.mood_score).label).join(", ") || "Jurnal"}</span>
+                            {journalDays.has(day) && <span className="block truncate text-sm text-ink/70">{journalDays.get(day)![0].content}</span>}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                !failed && <p className="text-ink/70">Belum ada catatan di bulan ini.</p>
+              )
+            ) : (
+              <DayRecords
+                key={`${year}-${month}-${selected}`}
+                moods={moodDays.get(selected) ?? []}
+                journals={journalDays.get(selected) ?? []}
+                onMoods={(update) => setMoods((list) => (Array.isArray(list) ? update(list) : list))}
+                onJournals={(update) => setJournals((list) => (Array.isArray(list) ? update(list) : list))}
+                empty={
+                  failed ? null : isThisMonth && selected === now.getDate() ? (
+                    <>
+                      <p className="leading-relaxed">Hari ini belum ada catatan. Bagaimana perasaanmu?</p>
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        <Link href="/dashboard" className={cn(buttonVariants(), "min-h-11")}>
+                          Catat mood
+                        </Link>
+                        <Link href="/dashboard/diary" className={cn(buttonVariants({ variant: "soft" }), "min-h-11")}>
+                          Tulis jurnal
+                        </Link>
+                      </div>
+                    </>
+                  ) : (
+                    <p className="text-ink/70">Tidak ada catatan pada tanggal ini.</p>
+                  )
+                }
+              />
+            )}
+          </div>
+        </Card>
       </div>
     </div>
   );
