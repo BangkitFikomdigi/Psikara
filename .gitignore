@@ -2,6 +2,7 @@
 node_modules/
 .env.local
 next-env.d.ts
+tsconfig.tsbuildinfo
 
 # agent skills (install ulang lewat npx skills)
 .agents/skills/design-taste-frontend/

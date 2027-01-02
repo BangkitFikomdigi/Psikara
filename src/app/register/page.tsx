@@ -1,46 +1,54 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import { toast } from "sonner";
 import Image from "next/image";
 import { APP_NAME } from "@/lib/brand";
-import { Mail, Lock, User } from "lucide-react";
+import { Mail, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
+import { GoogleButton, OrDivider, GOOGLE_LOGIN_ENABLED } from "@/components/auth/google-button";
 
 export default function RegisterPage() {
-  const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [sentToEmail, setSentToEmail] = useState("");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("magicLinkError")) {
+      toast.error("Tautan pendaftaran tidak valid atau sudah kedaluwarsa. Minta tautan baru.");
+    }
+  }, []);
 
   async function handleRegister(e: React.FormEvent) {
     e.preventDefault();
-
-    if (password.length < 6) {
-      toast.error("Password minimal 6 karakter.");
-      return;
-    }
-
     setLoading(true);
-    const { error } = await authClient.signUp.email({ email, password, name });
-    setLoading(false);
+    try {
+      const { error } = await authClient.signIn.magicLink({
+        email: email.trim(),
+        name: name.trim(),
+        callbackURL: "/dashboard",
+        errorCallbackURL: "/register?magicLinkError=1",
+      });
 
-    if (error) {
-      toast.error(error.message ?? "Gagal membuat akun.");
-      return;
+      if (error) {
+        toast.error("Tautan pendaftaran gagal dikirim. Coba lagi beberapa saat.");
+        return;
+      }
+
+      setSentToEmail(email.trim());
+      toast.success("Tautan email dikirim. Cek inbox atau folder spam untuk melanjutkan.");
+    } catch (error) {
+      console.error("Gagal meminta tautan pendaftaran:", error);
+      toast.error("Tautan pendaftaran gagal dikirim. Coba lagi beberapa saat.");
+    } finally {
+      setLoading(false);
     }
-    // autoSignIn aktif di konfigurasi Better Auth, jadi user langsung
-    // punya session setelah daftar — tidak perlu verifikasi email di local dev.
-    toast.success("Akun berhasil dibuat! Mengarahkan ke dashboard...");
-    router.push("/dashboard");
-    router.refresh();
   }
 
   return (
@@ -60,6 +68,13 @@ export default function RegisterPage() {
           Mulai jaga kesehatan mentalmu bersama {APP_NAME}.
         </p>
 
+        {GOOGLE_LOGIN_ENABLED && (
+          <>
+            <GoogleButton label="Daftar dengan Google" />
+            <OrDivider />
+          </>
+        )}
+
         <form onSubmit={handleRegister} className="space-y-4">
           <div>
             <Label htmlFor="name">Nama Lengkap</Label>
@@ -68,10 +83,14 @@ export default function RegisterPage() {
               <Input
                 id="name"
                 required
+                autoComplete="name"
                 placeholder="Nama kamu"
                 className="pl-9"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setSentToEmail("");
+                }}
               />
             </div>
           </div>
@@ -83,34 +102,37 @@ export default function RegisterPage() {
                 id="email"
                 type="email"
                 required
+                autoComplete="email"
                 placeholder="masukkan@email.com"
                 className="pl-9"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-          </div>
-          <div>
-            <Label htmlFor="password">Password</Label>
-            <div className="relative">
-              <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
-              <Input
-                id="password"
-                type="password"
-                required
-                placeholder="Minimal 6 karakter"
-                className="pl-9"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setSentToEmail("");
+                }}
               />
             </div>
           </div>
           <Button type="submit" disabled={loading} className="w-full justify-center">
-            {loading ? "Memproses..." : "Daftar"}
+            {loading ? "Mengirim tautan..." : "Kirim tautan pendaftaran"}
           </Button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-ink-muted">
+        {sentToEmail && (
+          <p role="status" className="mt-4 text-center text-sm text-ink-muted">
+            Cek inbox {sentToEmail} untuk tautan masuk atau menyelesaikan pendaftaran.
+          </p>
+        )}
+
+        <p className="mt-5 text-center text-xs text-ink-muted">
+          Dengan melanjutkan, kamu menyetujui{" "}
+          <Link href="/kebijakan-privasi" className="font-medium text-primary hover:underline">
+            Kebijakan Privasi
+          </Link>{" "}
+          kami.
+        </p>
+
+        <p className="mt-4 text-center text-sm text-ink-muted">
           Sudah punya akun?{" "}
           <Link href="/login" className="font-semibold text-primary hover:underline">
             Masuk di sini

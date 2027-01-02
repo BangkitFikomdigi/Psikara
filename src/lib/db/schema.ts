@@ -173,3 +173,19 @@ export const articles = pgTable("articles", {
     .defaultNow()
     .$onUpdate(() => new Date()),
 });
+
+// Catatan persetujuan pengguna (syarat dan privasi, serta akses psikolog).
+// Satu baris per pengguna. Tidak ada baris = belum menyetujui.
+export const userConsents = pgTable("user_consents", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id")
+    .notNull()
+    .unique()
+    .references(() => user.id, { onDelete: "cascade" }),
+  termsVersion: text("terms_version").notNull(),
+  termsAcceptedAt: timestamp("terms_accepted_at").notNull().defaultNow(),
+  adultConfirmedAt: timestamp("adult_confirmed_at").notNull().defaultNow(),
+  psychologistAccess: boolean("psychologist_access").notNull().default(false),
+  psychologistAccessAt: timestamp("psychologist_access_at"),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});

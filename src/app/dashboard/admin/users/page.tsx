@@ -37,7 +37,7 @@ export default function AdminUsers() {
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold text-ink">Manage Users</h1>
-        <p className="text-ink-muted">Total: {users.length} pengguna</p>
+        <p className="text-ink-muted">Total: {users.length} pengguna yang mengizinkan akses psikolog</p>
       </div>
 
       <Card className="overflow-hidden">
